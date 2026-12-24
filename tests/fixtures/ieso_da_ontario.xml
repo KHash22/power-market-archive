@@ -1,0 +1,42 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Document xmlns="http://www.ieso.ca/schema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" docID="DAHourlyOntarioZonalPrice" xsi:schemaLocation="http://www.ieso.ca/schema https://reports-public.ieso.ca/docrefs/schema/DAHourlyOntarioZonalPrice_r1.xsd">
+ <DocHeader>
+  <DocTitle>Day Ahead Hourly Ontario Zonal Energy Price Report</DocTitle>
+  <DocRevision>1</DocRevision>
+  <DocConfidentiality>
+   <DocConfClass>PUB</DocConfClass>
+  </DocConfidentiality>
+  <CreatedAt>2026-12-24T13:31:12</CreatedAt>
+ </DocHeader>
+ <DocBody>
+  <DeliveryDate>2026-12-25</DeliveryDate>
+  <HourlyPriceComponents>
+   <PricingHour>1</PricingHour>
+   <ZonalPrice>22.48</ZonalPrice>
+   <LossPriceCapped>-0.03</LossPriceCapped>
+   <CongestionPriceCapped>-0.66</CongestionPriceCapped>
+   <Flag>DSO-RD</Flag>
+  </HourlyPriceComponents>
+  <HourlyPriceComponents>
+   <PricingHour>2</PricingHour>
+   <ZonalPrice>19.99</ZonalPrice>
+   <LossPriceCapped>0.01</LossPriceCapped>
+   <CongestionPriceCapped>0</CongestionPriceCapped>
+   <Flag>DSO-RD</Flag>
+  </HourlyPriceComponents>
+  <HourlyPriceComponents>
+   <PricingHour>3</PricingHour>
+   <ZonalPrice>15.67</ZonalPrice>
+   <LossPriceCapped>0.01</LossPriceCapped>
+   <CongestionPriceCapped>0</CongestionPriceCapped>
+   <Flag>DSO-RD</Flag>
+  </HourlyPriceComponents>
+  <HourlyPriceComponents>
+   <PricingHour>4</PricingHour>
+   <ZonalPrice>14.66</ZonalPrice>
+   <LossPriceCapped>0.01</LossPriceCapped>
+   <CongestionPriceCapped>0</CongestionPriceCapped>
+   <Flag>DSO-RD</Flag>
+  </HourlyPriceComponents>
+ </DocBody>
+</Document>

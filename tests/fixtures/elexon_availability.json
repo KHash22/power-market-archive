@@ -1,0 +1,328 @@
+{
+ "data": [
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "BIOMASS",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 2783
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "CCGT",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 25960
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "COAL",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1430
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTELEC",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1050
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTEW",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 500
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTFR",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 2000
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTIFA2",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 0
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTIRL",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 500
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTNED",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1000
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTNEM",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1046
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTNSL",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1400
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTVKL",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1400
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "NPSHYD",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1078
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "NUCLEAR",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 3950
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "OCGT",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 947
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "OTHER",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 819
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "PS",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 2464
+  },
+  {
+   "forecastDate": "2024-02-03",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "WIND",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 14574
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "BIOMASS",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 3428
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "CCGT",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 26298
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "COAL",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1430
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTELEC",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1050
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTEW",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 500
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTFR",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 2000
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTIFA2",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 0
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTIRL",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 500
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTNED",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1000
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTNEM",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1046
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTNSL",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1400
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "INTVKL",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1400
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "NPSHYD",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 1078
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "NUCLEAR",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 3950
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "OCGT",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 947
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "OTHER",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 819
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "PS",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 2464
+  },
+  {
+   "forecastDate": "2024-02-04",
+   "dataset": "FOU2T14D",
+   "publishTime": "2024-02-01T18:00:00Z",
+   "fuelType": "WIND",
+   "ngcBmUnit": null,
+   "bmUnit": null,
+   "outputUsable": 14346
+  }
+ ]
+}

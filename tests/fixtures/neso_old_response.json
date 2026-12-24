@@ -1,0 +1,22 @@
+[
+ {
+  "_id": 1,
+  "Service": "DCH",
+  "EFA Date": "2021-09-16",
+  "Delivery Start": "2021-09-15T23:00:00",
+  "Delivery End": "2021-09-16T03:00:00",
+  "EFA": 1,
+  "Cleared Volume": 0,
+  "Clearing Price": 0
+ },
+ {
+  "_id": 2,
+  "Service": "DCH",
+  "EFA Date": "2021-09-16",
+  "Delivery Start": "2021-09-16T03:00:00",
+  "Delivery End": "2021-09-16T07:00:00",
+  "EFA": 2,
+  "Cleared Volume": 0,
+  "Clearing Price": 0
+ }
+]

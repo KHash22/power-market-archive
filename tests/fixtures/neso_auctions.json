@@ -1,0 +1,46 @@
+[
+ {
+  "_id": 87168,
+  "auctionID": 3082,
+  "auctionProduct": "PBR",
+  "serviceType": "Balancing Reserve",
+  "deliveryStart": "2026-12-25T22:30:00",
+  "deliveryEnd": "2026-12-25T23:00:00",
+  "clearedVolume": 400,
+  "clearingPrice": 0.28,
+  "linkedServiceWindowID": null
+ },
+ {
+  "_id": 87167,
+  "auctionID": 3082,
+  "auctionProduct": "PBR",
+  "serviceType": "Balancing Reserve",
+  "deliveryStart": "2026-12-25T22:00:00",
+  "deliveryEnd": "2026-12-25T22:30:00",
+  "clearedVolume": 400,
+  "clearingPrice": 0.5,
+  "linkedServiceWindowID": null
+ },
+ {
+  "_id": 1,
+  "auctionID": 3082,
+  "auctionProduct": "DRH",
+  "serviceType": "Response",
+  "deliveryStart": "2026-12-24T23:00:00",
+  "deliveryEnd": "2026-12-25T03:00:00",
+  "clearedVolume": 499,
+  "clearingPrice": -11.97,
+  "linkedServiceWindowID": null
+ },
+ {
+  "_id": 2,
+  "auctionID": 3082,
+  "auctionProduct": "DRH",
+  "serviceType": "Response",
+  "deliveryStart": "2026-12-25T03:00:00",
+  "deliveryEnd": "2026-12-25T07:00:00",
+  "clearedVolume": 500,
+  "clearingPrice": -8.37,
+  "linkedServiceWindowID": null
+ }
+]

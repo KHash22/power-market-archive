@@ -1,0 +1,68 @@
+{
+ "data": [
+  {
+   "startTime": "2026-11-07T23:30:00Z",
+   "dataProvider": "APXMIDP",
+   "settlementDate": "2026-11-07",
+   "settlementPeriod": 48,
+   "price": 184.11,
+   "volume": 899.95
+  },
+  {
+   "startTime": "2026-11-07T23:30:00Z",
+   "dataProvider": "N2EXMIDP",
+   "settlementDate": "2026-11-07",
+   "settlementPeriod": 48,
+   "price": 0.0,
+   "volume": 0.0
+  },
+  {
+   "startTime": "2026-11-07T23:00:00Z",
+   "dataProvider": "APXMIDP",
+   "settlementDate": "2026-11-07",
+   "settlementPeriod": 47,
+   "price": 195.36,
+   "volume": 1241.2
+  },
+  {
+   "startTime": "2026-11-07T23:00:00Z",
+   "dataProvider": "N2EXMIDP",
+   "settlementDate": "2026-11-07",
+   "settlementPeriod": 47,
+   "price": 0.0,
+   "volume": 0.0
+  },
+  {
+   "startTime": "2026-11-07T22:30:00Z",
+   "dataProvider": "APXMIDP",
+   "settlementDate": "2026-11-07",
+   "settlementPeriod": 46,
+   "price": 199.92,
+   "volume": 1907.4
+  },
+  {
+   "startTime": "2026-11-07T22:30:00Z",
+   "dataProvider": "N2EXMIDP",
+   "settlementDate": "2026-11-07",
+   "settlementPeriod": 46,
+   "price": 0.0,
+   "volume": 0.0
+  },
+  {
+   "startTime": "2026-11-07T22:00:00Z",
+   "dataProvider": "APXMIDP",
+   "settlementDate": "2026-11-07",
+   "settlementPeriod": 45,
+   "price": 201.79,
+   "volume": 1968.4
+  },
+  {
+   "startTime": "2026-11-07T22:00:00Z",
+   "dataProvider": "N2EXMIDP",
+   "settlementDate": "2026-11-07",
+   "settlementPeriod": 45,
+   "price": 0.0,
+   "volume": 0.0
+  }
+ ]
+}

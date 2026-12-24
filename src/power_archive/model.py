@@ -1,0 +1,86 @@
+"""The shapes every source produces and the store accepts."""
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
+
+
+class NotPublished(Exception):
+    """The source has nothing for this item yet. Try again on a later run."""
+
+
+@dataclass(frozen=True)
+class Series:
+    market: str  # ON, GB or DE
+    product: str
+    location: str
+    currency: str
+    unit: str
+    minutes: int  # length of one delivery interval
+    source: str
+
+
+@dataclass(frozen=True)
+class Price:
+    series: Series
+    starts_at: datetime  # start of the delivery interval, UTC
+    price: Decimal
+    loss: Decimal | None = None
+    congestion: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class Fuel:
+    market: str
+    fuel: str
+    starts_at: datetime
+    output_mw: float | None = None
+    available_mw: float | None = None
+
+
+@dataclass(frozen=True)
+class Auction:
+    market: str
+    auction: str
+    zone: str
+    season: str  # empty when the auction covers a full year
+    starts_on: date
+    ends_on: date
+    price: Decimal
+    currency: str
+    unit: str
+    cleared_mw: Decimal | None = None
+
+
+@dataclass
+class Batch:
+    prices: list[Price] = field(default_factory=list)
+    fuels: list[Fuel] = field(default_factory=list)
+    auctions: list[Auction] = field(default_factory=list)
+
+    def __len__(self):
+        return len(self.prices) + len(self.fuels) + len(self.auctions)
+
+    def add(self, other: "Batch"):
+        self.prices += other.prices
+        self.fuels += other.fuels
+        self.auctions += other.auctions
+
+
+FINAL = "final"  # version of an item that will not change again
+
+
+@dataclass(frozen=True)
+class Item:
+    """One thing to fetch. `version` is what gets recorded once it is stored."""
+
+    key: str
+    version: str
+    start: datetime | None = None
+    end: datetime | None = None
+
+
+@dataclass
+class Plan:
+    items: list[Item]  # to fetch, newest first
+    gone: list[str] = field(default_factory=list)  # recorded keys the source no longer publishes
