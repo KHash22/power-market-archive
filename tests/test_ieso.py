@@ -5,6 +5,7 @@ import pytest
 from conftest import utc
 
 from power_archive.model import NotPublished
+from power_archive.runner import Incomplete
 from power_archive.sources import ieso
 
 NODES = ("RICHVIEW-230.REFERENCE:LMP", "NEXTSTAR-LT.T12")
@@ -84,9 +85,19 @@ def test_day_ahead_reserve(fixture):
     assert [r.starts_at for r in rows] == [utc(2026, 12, 25, 5), utc(2026, 12, 25, 6)]
 
 
-def test_reserve_fails_loudly_when_a_chosen_node_disappears(fixture):
-    with pytest.raises(ValueError, match="NO-SUCH-NODE"):
+@pytest.mark.parametrize("parse, sample, count", [
+    (ieso.parse_rt_reserve, "ieso_rt_or.csv", 36), (ieso.parse_da_reserve, "ieso_da_or.csv", 6)])
+def test_a_missing_node_is_reported_with_the_rows_of_the_others(fixture, parse, sample, count):
+    with pytest.raises(Incomplete, match="not in the report: NO-SUCH-NODE$") as caught:
+        parse(fixture(sample), ("NEXTSTAR-LT.T12", "NO-SUCH-NODE"))
+    prices = caught.value.batch.prices
+    assert len(prices) == count and {p.series.location for p in prices} == {"NEXTSTAR-LT.T12"}
+
+
+def test_reserve_fails_loudly_when_every_chosen_node_is_missing(fixture):
+    with pytest.raises(Incomplete, match="NO-SUCH-NODE") as caught:
         ieso.parse_rt_reserve(fixture("ieso_rt_or.csv"), ("NO-SUCH-NODE",))
+    assert len(caught.value.batch) == 0
 
 
 def test_daily_generators_are_summed_by_fuel(fixture):

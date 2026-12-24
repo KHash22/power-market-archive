@@ -8,9 +8,12 @@ from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from xml.etree.ElementTree import Element
 
+import requests
+
 from power_archive.http import Http
 from power_archive.model import Auction, Batch, Fuel, Item, NotPublished, Plan, Price, Series, Source
 from power_archive.plan import plan_listing, read_listing
+from power_archive.runner import Incomplete
 
 PUBLIC = "https://reports-public.ieso.ca/public"
 EST = timezone(timedelta(hours=-5))  # IESO keeps standard time all year
@@ -100,13 +103,14 @@ def _reserve(body: bytes, nodes: Collection[str], product: str, minutes: int) ->
     location = header.index("Pricing Location")
     chosen = [dict(zip(header, line, strict=True)) for line in table
               if len(line) > location and line[location] in nodes]
-    if missing := set(nodes) - {row["Pricing Location"] for row in chosen}:
-        raise ValueError(f"reserve nodes not in the report: {', '.join(sorted(missing))}")
-    return _prices(
+    batch = _prices(
         (Series("ON", f"{product}_reserve_{ours}", row["Pricing Location"], "CAD", "CAD/MW/h", minutes, "IESO"),
          interval_start(day, int(row["Delivery Hour"]), int(row.get("Interval", 1))),
          _decimal(row[f"LMP {name}"]), None, _decimal(row[f"Congestion Price {name}"]))
-        for row in chosen for name, ours in RESERVE_PRODUCTS.items())
+        for row in chosen for name, ours in RESERVE_PRODUCTS.items()) if chosen else Batch()
+    if missing := set(nodes) - {row["Pricing Location"] for row in chosen}:
+        raise Incomplete(f"reserve nodes not in the report: {', '.join(sorted(missing))}", batch)
+    return batch
 
 
 def parse_generators_day(body: bytes) -> Batch:
@@ -291,9 +295,18 @@ def _report(http: Http, name: str, report: str, extension: str, parse: Callable[
             keep: Callable[[str, datetime], bool] = lambda key, now: True) -> Source:
     def plan(seen: dict[str, str], now: datetime) -> Plan:
         published = read_listing(http.get(f"{PUBLIC}/{report}/").decode(), report)
-        return plan_listing({key: f"{stamp} {tag}".strip() for key, stamp in published.items() if keep(key, now)}, seen)
+        return plan_listing({key: f"{version} {tag}".strip() for key, version in published.items() if keep(key, now)}, seen)
 
     def fetch(item: Item) -> Batch:
-        return parse(http.get(f"{PUBLIC}/{report}/PUB_{report}_{item.key}.{extension}"), item.key)
+        # The plain name can be an older issue on one of the mirrors, so ask for the numbered file.
+        version = item.version.split()[0]
+        name = f"{item.key}_{version}" if version.startswith("v") else item.key
+        try:
+            body = http.get(f"{PUBLIC}/{report}/PUB_{report}_{name}.{extension}")
+        except requests.HTTPError as error:
+            if error.response.status_code == 404:
+                raise NotPublished("listed, but not on this mirror yet") from error
+            raise
+        return parse(body, item.key)
 
     return Source(name, plan, fetch, workers=4, watch=watch, max_lag=max_lag)
