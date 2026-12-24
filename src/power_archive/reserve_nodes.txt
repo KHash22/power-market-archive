@@ -1,0 +1,6 @@
+# Ontario nodes to keep operating reserve prices for, one per line, spelled as IESO spells them.
+# Adding a node re-reads the roughly 90 days of files IESO still publishes.
+RICHVIEW-230.REFERENCE:LMP
+NEXTSTAR-LT.T12
+PARRYSOUND-LT.T12
+LAKESUPERIOR-LT.STG1
