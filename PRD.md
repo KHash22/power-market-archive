@@ -22,10 +22,10 @@ No source below needs an API key. "History from" is the earliest data this proje
 
 | Data | Resolution | History from |
 |---|---|---|
-| Real-time energy price: Ontario and 9 zones, with loss and congestion | 5 min | mid-Sept 2026 |
-| Day-ahead energy price: Ontario and 9 zones, with loss and congestion | Hourly | late Sept 2026 |
-| Real-time operating reserve price: 3 products at 4 nodes, with congestion | 5 min | mid-Sept 2026 |
-| Day-ahead operating reserve price: 3 products at 4 nodes, with congestion | Hourly | late Sept 2026 |
+| Real-time energy price: Ontario and 9 zones, with loss and congestion | 5 min | 24 Sept 2026 |
+| Day-ahead energy price: Ontario and 9 zones, with loss and congestion | Hourly | 25 Sept 2026 |
+| Real-time operating reserve price: 3 products at 4 nodes, with congestion | 5 min | 24 Sept 2026 |
+| Day-ahead operating reserve price: 3 products at 4 nodes, with congestion | Hourly | 25 Sept 2026 |
 | Generator output and available capacity by fuel type | Hourly | Jan 2024 |
 | Capacity Auction clearing prices by zone and season | Per auction | 2021 auction |
 
@@ -70,7 +70,8 @@ The German day-ahead auction moved to 15-minute prices on 1 October 2025. SMARD 
 
 ## 4. Known gaps
 
-- **Ontario prices, 1 May 2025 to mid-Sept 2026:** no longer in IESO's free directory. This can't be backfilled from there.
+- **Ontario prices, 1 May 2025 to 24 Sept 2026:** no longer in IESO's free directory, apart from two single hours in September. This can't be backfilled from there.
+- **Short gaps at the source:** IESO leaves some five-minute prices blank and never fills them. Elexon's intraday index has no value for 2,996 of its 180,252 half-hours. Nine STOR days have no clearing price.
 - **Ontario regulation prices:** IESO's public directory has no price report for regulation service.
 - **German intraday prices:** none. The one licence-free source found, the ID-AEP index on netztransparenz.de, needs an account and was dropped.
 - **German available capacity:** output only. Outage data needs an ENTSO-E account.
@@ -150,23 +151,24 @@ Issues are public, so they contain only the source name and the error. If the wh
 - Row-level security is on, with no public access through Supabase's API.
 - Workflows that hold the credential never run on pull requests.
 
-## 9. Storage budget (estimate)
+## 9. Storage budget
 
-Supabase's free plan has a [500 MB database quota](https://supabase.com/docs/guides/platform/database-size.md), counted across the whole organization and averaged over the billing period. Going over it brings a notice, then a grace period, then possibly a restriction in which requests are refused. It doesn't make the database read-only by itself. These figures assume about 90 bytes per row including its index, and will be replaced by measurements after the backfill.
+Supabase's free plan has a [500 MB database quota](https://supabase.com/docs/guides/platform/database-size.md), counted across the whole organization and averaged over the billing period. Going over it brings a notice, then a grace period, then possibly a restriction in which requests are refused. It doesn't make the database read-only by itself.
+
+**Measured after the first full load on 24 December 2026:** 227 MB in total, with 1.34M price rows at 95 bytes each and 0.72M generator rows at 119 bytes each, indexes included. The yearly figures below apply those sizes to the expected number of rows.
 
 | Data | Working | Rows a year | MB a year |
 |---|---|---|---|
-| Ontario real-time energy | 10 locations x 105,120 intervals | 1.05M | 95 |
-| Ontario real-time reserve | 4 nodes x 3 products x 105,120 | 1.26M | 114 |
-| Ontario day-ahead energy and reserve | 22 series x 8,760 hours | 0.19M | 17 |
-| UK prices | 117k auction rows + 26k others | 0.14M | 13 |
+| Ontario real-time energy | 10 locations x 105,120 intervals | 1.05M | 99 |
+| Ontario real-time reserve | 4 nodes x 3 products x 105,120 | 1.26M | 119 |
+| Ontario day-ahead energy and reserve | 22 series x 8,760 hours | 0.19M | 18 |
+| UK prices | 120k auction rows + 26k others | 0.15M | 14 |
 | German prices | 35k day-ahead + 20k reserve | 0.05M | 5 |
-| Fuel types, all markets | about 28 x 8,760 hours | 0.25M | 22 |
-| **Total** | | **2.95M** | **about 265** |
+| Fuel types, all markets | 28 x 8,760 hours | 0.25M | 29 |
+| **Total** | | **2.95M** | **about 285** |
 
-- **Backfill:** about 2.1M rows, or roughly 190 MB.
-- **Result:** the 400 MB warning would come after about 9 months, and the 500 MB limit after about 14.
-- **Main driver:** each reserve node costs about 30 MB a year. With Richview alone, the limit would be about two years away.
+- **Result:** the 400 MB warning would come after about 7 months, and the 500 MB limit after about 11.
+- **Main driver:** each reserve node costs about 30 MB a year.
 - **Options when the warning fires:** drop nodes, reduce old 5-minute data to hourly averages, or move to a paid plan. This is the owner's decision; the job never deletes prices by itself.
 
 ## 10. Hosting
@@ -197,7 +199,7 @@ A server becomes the better choice only if data is needed within minutes.
 - N2EX periods are UTC. NESO labels them GMT, and over 672 hours in July 2026 UTC fitted the intraday index better (correlation 0.907) than UK local time (0.872) or central European time (0.774).
 
 **Estimated or unconfirmed**
-- All storage figures.
+- How fast storage will grow. The size of a row is measured, but the yearly totals are calculated.
 - **Licensing:** reuse terms haven't been confirmed for any source. The N2EX prices belong to Nord Pool, which sells redistribution rights separately. The database therefore stays private and the repo contains no data.
 - **German reserve blocks:** local time is assumed from the product names.
 
@@ -217,7 +219,7 @@ A server becomes the better choice only if data is needed within minutes.
 | Risk | Response |
 |---|---|
 | Ontario data expires before it is saved | Build and backfill Ontario first; alert within hours |
-| The database fills up in about 14 months | Warning at 400 MB, options in section 9 |
+| The database fills up in about 11 months | Warning at 400 MB, options in section 9 |
 | A provider changes its format or address | Fail loudly for that source, alert, keep the others running |
 | A provider blocks shared GitHub addresses | Throttle requests; move the same job to a small server if needed |
 | NESO starts new files each financial year | Find files by name in NESO's listing, not by fixed ID |
@@ -235,6 +237,7 @@ A server becomes the better choice only if data is needed within minutes.
 
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
+- **24 Dec 2026, after the first full load:** storage estimates replaced by measurements, which shorten the free plan's life from about 14 months to about 11. Exact start dates and gaps at the source added.
 - **24 Dec 2026, after the independent audit:** UK capacity was missing for most summer days and is now requested by London time. False UK zeros are skipped. German FCR prices for 3 October 2021, the one day with only a second tender, are kept. Section 7 now covers sources with several series, the UK forecast and new sources.
 - **24 Dec 2026, owner's decision:** all time series are stored and shown in UTC. Storage already was. The `starts_at_utc` column and the `fuel_history` view were added because some SQL tools display times in the reader's own zone.
 - **24 Dec 2026:** Section 5 now says the run log is kept for 90 days, which the build already did to save space. No market data is ever deleted.
