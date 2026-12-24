@@ -21,11 +21,15 @@ class Source:
 class Store:
     """Answers the four questions check() asks, from plain dictionaries."""
 
-    def __init__(self, success=NOW, prices=None, fuels=None, size=100 * MB):
+    def __init__(self, success=NOW, prices=None, fuels=None, size=100 * MB, error=None):
+        self.error = error
         self.success, self.prices, self.fuels, self.size = success, prices or {}, fuels or {}, size
 
     def last_success(self, source):
         return self.success.get(source) if isinstance(self.success, dict) else self.success
+
+    def last_error(self, source):
+        return self.error
 
     def newest_price(self, market, prefix):
         return self.prices.get((market, prefix))
@@ -50,6 +54,11 @@ def test_a_source_with_no_recent_success_is_failing():
     (problem,) = check(Store(success=utc(2026, 12, 24, 5, 59)), [Source()], NOW)
     assert problem == Problem("Data source failing: ieso_rt_zones",
                               "No successful run since 2026-12-24 05:59 UTC. The limit is 6 hours.")
+
+
+def test_a_failing_source_shows_its_latest_error():
+    (problem,) = check(Store(success=None, error="2026122414: HTTPError: 503"), [Source()], NOW)
+    assert problem.detail.endswith("Latest error: `2026122414: HTTPError: 503`")
 
 
 def test_a_source_that_never_succeeded_is_failing():
@@ -104,7 +113,7 @@ def test_a_large_database_is_reported_with_its_size():
     (problem,) = check(Store(size=412 * MB), [], NOW)
     assert problem == Problem(
         "Database nearly full",
-        "The database is 412 MB. Warnings start at 400 MB, and the free plan goes read-only at 500 MB.")
+        "The database is 412 MB. Warnings start at 400 MB, and the free plan's quota is 500 MB.")
 
 
 def test_titles_do_not_change_between_runs():

@@ -59,7 +59,7 @@ power-archive coverage COVERAGE.md
 python -m pytest
 ```
 
-To include the database tests, set `TEST_DATABASE_URL` to a throwaway Postgres database.
+The database tests start their own temporary Postgres if the server programs are installed. Otherwise set `TEST_DATABASE_URL` to a throwaway database.
 
 ## Example queries
 
@@ -106,7 +106,7 @@ Units differ between series, so check the `unit` column before comparing them.
 
 ## Adding a reserve node
 
-Ontario publishes operating reserve prices only by node. To collect another one, add its name to `src/power_archive/reserve_nodes.txt`, one per line, spelled as in IESO's reserve price reports. A new node starts with the next files published, because files already stored aren't fetched again. Each node adds roughly 30 MB a year.
+Ontario publishes operating reserve prices only by node. To collect another one, add its name to `src/power_archive/reserve_nodes.txt`, one per line, spelled as in IESO's reserve price reports. The next runs then read the roughly 90 days of files IESO still publishes, so the new node gets that history too. Each node adds roughly 30 MB a year.
 
 ## Known gaps
 
@@ -117,7 +117,7 @@ Ontario publishes operating reserve prices only by node. To collect another one,
 
 ## Storage limit
 
-Supabase's free plan allows 500 MB. The estimate is about 265 MB a year on top of the history, which would reach the limit after about 14 months. An alert opens at 400 MB. You can then drop reserve nodes, average old 5-minute prices by hour or move to a paid plan. The job never deletes prices itself.
+Supabase's free plan allows 500 MB across your organization. Going over it brings a notice and a grace period, after which requests can be refused. The estimate is about 265 MB a year on top of the history, which would reach the limit after about 14 months. An alert opens at 400 MB. You can then drop reserve nodes, average old 5-minute prices by hour or move to a paid plan. The job never deletes prices itself.
 
 ## Licence and data terms
 

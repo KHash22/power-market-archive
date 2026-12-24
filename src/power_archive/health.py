@@ -19,7 +19,10 @@ def check(store, sources, now):
         success = store.last_success(source.name)
         if success is None or success < now - source.max_silence:
             since = f"No successful run since {_utc(success)}." if success else "No successful run is recorded."
-            problems.append(Problem(f"Data source failing: {source.name}", f"{since} {_limit(source.max_silence)}"))
+            detail = f"{since} {_limit(source.max_silence)}"
+            if error := store.last_error(source.name):
+                detail += f" Latest error: `{error}`"
+            problems.append(Problem(f"Data source failing: {source.name}", detail))
 
         if source.watch and source.max_lag is not None:
             newest = _newest(store, source.watch)
@@ -32,7 +35,7 @@ def check(store, sources, now):
         problems.append(Problem(
             "Database nearly full",
             f"The database is {size / MB:.0f} MB. Warnings start at {WARN_MB} MB, "
-            "and the free plan goes read-only at 500 MB."))
+            "and the free plan's quota is 500 MB."))
     return problems
 
 

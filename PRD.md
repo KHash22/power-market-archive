@@ -39,7 +39,7 @@ No source below needs an API key. "History from" is the earliest data this proje
 | Data | Source | Resolution | History from |
 |---|---|---|---|
 | N2EX day-ahead price | NESO | Hourly | 20 Sept 2021 |
-| Intraday market index price (APX) | Elexon | 30 min | second half of 2016 |
+| Intraday market index price (APX) | Elexon | 30 min | 12 Sept 2016 |
 | Response auctions: Dynamic Containment, Moderation, Regulation | NESO | 4-hour blocks | Sept 2021 |
 | Balancing Reserve | NESO | 30 min | March 2024 |
 | Quick Reserve, Slow Reserve | NESO | 30 min | first auction in the archives |
@@ -54,8 +54,8 @@ No source below needs an API key. "History from" is the earliest data this proje
 | Data | Source | Resolution | History from |
 |---|---|---|---|
 | Day-ahead price, DE-LU zone | SMARD | Hourly, then 15 min from 1 Oct 2025 | Oct 2018 |
-| FCR capacity price | regelleistung.net | 4-hour blocks | 2022 |
-| aFRR and mFRR capacity prices, up and down, average and marginal | regelleistung.net | 4-hour blocks | 2022 |
+| FCR capacity price | regelleistung.net | 4-hour blocks | Jan 2021 |
+| aFRR and mFRR capacity prices, up and down, average and marginal | regelleistung.net | 4-hour blocks | Jan 2021 |
 | Generator output by fuel type | SMARD | Hourly | Jan 2024 |
 
 The German day-ahead auction moved to 15-minute prices on 1 October 2025. SMARD repeats the hourly price four times before that date, so earlier data is stored hourly to save space.
@@ -75,6 +75,7 @@ The German day-ahead auction moved to 15-minute prices on 1 October 2025. SMARD 
 - **German intraday prices:** none. The one licence-free source found, the ID-AEP index on netztransparenz.de, needs an account and was dropped.
 - **German available capacity:** output only. Outage data needs an ENTSO-E account.
 - **German capacity auctions:** the first closed on [8 September 2026](https://bundesnetzagentur.de/SharedDocs/Pressemitteilungen/EN/2026/20260721_StromVKG.html). No machine-readable results source has been found yet.
+- **Ontario generator output can be understated.** Some units, mostly gas, publish no output reading for some hours, and the fuel total adds up only what is published.
 - **UK available capacity is a forecast,** published 2 to 14 days ahead, not a measured value. The 2-day-ahead figure is used for every hour of the day.
 
 ## 5. Architecture and data flow
@@ -140,7 +141,7 @@ Issues are public, so they contain only the source name and the error. If the wh
 
 ## 9. Storage budget (estimate)
 
-Supabase's free plan [goes read-only at 500 MB](https://supabase.com/docs/guides/platform/database-size.md). These figures assume about 90 bytes per row including its index, and will be replaced by measurements after the backfill.
+Supabase's free plan has a [500 MB database quota](https://supabase.com/docs/guides/platform/database-size.md), counted across the whole organization and averaged over the billing period. Going over it brings a notice, then a grace period, then possibly a restriction in which requests are refused. It doesn't make the database read-only by itself. These figures assume about 90 bytes per row including its index, and will be replaced by measurements after the backfill.
 
 | Data | Working | Rows a year | MB a year |
 |---|---|---|---|
@@ -178,8 +179,9 @@ A server becomes the better choice only if data is needed within minutes.
 - Every source in section 3 returned data without a key.
 - IESO's retention of about 90 days, its late revisions, and 24 delivery hours on a clock-change day.
 - The four reserve nodes appear in both the real-time and day-ahead reports.
-- German reserve results exist for July 2022 but not for 10 January 2022. They can be requested by month or year.
-- Elexon's intraday index has data for December 2016 but not for 1 June 2016. Requests are limited to 7 days.
+- German reserve results go back to January 2021. The site serves only whole years, whole finished months and single days, and returns an empty file for any other range.
+- Elexon's intraday index starts on 12 September 2016. Requests are limited to 7 days.
+- IESO quotes Capacity Auction prices in dollars per MW per business day.
 - German 15-minute prices first differ within an hour on 1 October 2025, local time.
 - N2EX periods are UTC. NESO labels them GMT, and over 672 hours in July 2026 UTC fitted the intraday index better (correlation 0.907) than UK local time (0.872) or central European time (0.774).
 
@@ -187,7 +189,6 @@ A server becomes the better choice only if data is needed within minutes.
 - All storage figures.
 - **Licensing:** reuse terms haven't been confirmed for any source. The N2EX prices belong to Nord Pool, which sells redistribution rights separately. The database therefore stays private and the repo contains no data.
 - **German reserve blocks:** local time is assumed from the product names.
-- The exact start dates of the 2022 German reserve data and the 2016 UK index.
 
 ## 12. Acceptance criteria
 
@@ -224,3 +225,4 @@ A server becomes the better choice only if data is needed within minutes.
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
 - **24 Dec 2026:** N2EX clock moved from unconfirmed to verified. Static FFR records checked, in 4-hour blocks. The N2EX test sample noted as made-up.
+- **24 Dec 2026:** The 500 MB limit is a quota with a grace period, not a read-only switch. German reserve history extended to January 2021 and the UK index start fixed at 12 September 2016, both after retesting. Ontario capacity unit and the gap in generator output added.
