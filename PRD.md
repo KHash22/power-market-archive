@@ -24,6 +24,7 @@ No source below needs an API key. "History from" is the earliest data this proje
 |---|---|---|
 | Real-time energy price: Ontario and 9 zones, with loss and congestion | 5 min | 24 Sept 2026 |
 | Day-ahead energy price: Ontario and 9 zones, with loss and congestion | Hourly | 25 Sept 2026 |
+| Hourly energy prices for the missing months, Ontario and 9 zones, loaded once from copies on GitHub | Hourly | 3 May 2025 (zones: 20 May 2025) |
 | Real-time operating reserve price: 3 products at 4 nodes, with congestion | 5 min | 24 Sept 2026 |
 | Day-ahead operating reserve price: 3 products at 4 nodes, with congestion | Hourly | 25 Sept 2026 |
 | Generator output and available capacity by fuel type | Hourly | Jan 2024 |
@@ -70,7 +71,10 @@ The German day-ahead auction moved to 15-minute prices on 1 October 2025. SMARD 
 
 ## 4. Known gaps
 
-- **Ontario prices, 1 May 2025 to 24 Sept 2026:** no longer in IESO's free directory, apart from two single hours in September. This can't be backfilled from there.
+- **Ontario prices, 1 May 2025 to 24 Sept 2026:** no longer in IESO's free directory, apart from two single hours in September. Hourly energy prices were filled from two copies on GitHub: [Ontario-wide](https://github.com/SoushiantF/rodan-battery-scheduling) and [zones](https://github.com/lulopdz/lrg-dashboard).
+  - They are stored as separate products, `day_ahead_backfill` and `real_time_backfill`, and the `source` column names the copy. Real-time is the average of the hour's 5-minute prices. Loss and congestion are missing.
+  - **Still missing:** 1 and 2 May 2025, day-ahead for 22 May 2025, Ontario-wide real-time at 23:00 UTC on 24 July 2025, zones before 20 May 2025, and all reserve prices.
+  - **Checked** against IESO's own live and archived files: 240 of 240 day-ahead hours and 43 of 44 real-time hours matched within a cent for Ontario, as did 1,440 zone prices from September 2026. In 15 of 11,808 real-time hours the Ontario price falls outside its zones' range, so one of the copies is slightly off. The largest differences are at 23:00 UTC on 4 December 2025 and the hour after.
 - **Short gaps at the source:** IESO leaves some five-minute prices blank and never fills them. Elexon's intraday index has no value for 2,996 of its 180,252 half-hours. Nine STOR days have no clearing price.
 - **Ontario regulation prices:** IESO's public directory has no price report for regulation service.
 - **German intraday prices:** none. The one licence-free source found, the ID-AEP index on netztransparenz.de, needs an account and was dropped.
@@ -92,7 +96,8 @@ GitHub Actions (hourly, or started by hand for backfill)
 ```
 
 - **One module per provider** handles listing, downloading and parsing. A shared step handles all database writes.
-- **Failures are isolated:** one source failing doesn't stop the others.
+- **Failures are isolated:** one source failing doesn't stop the others. Each source is held to its share of the run, and time left over goes back to those with a backlog.
+- **Partly readable files:** what can be read is stored, but the file counts as failed and is tried again.
 - **Requests are throttled per site,** with timeouts and retries.
 - **Stack:** Python 3.12 and plain Postgres SQL.
 
@@ -130,7 +135,7 @@ How each market's published times are converted:
 
 - **Schedule:** hourly, away from the top of the hour. The same job can be started by hand with a longer time limit for backfill.
 - **Catch-up:** a run fetches whatever is published but not recorded, however old. Late, failed or skipped runs repair themselves, provided Ontario is caught up before IESO's roughly 90-day deletion.
-- **Revisions:** IESO reissues prices. In about 90 days, 22 or so hourly files per report were changed more than a day after delivery, some about 10 days later. `fetched_items` records each file's published timestamp, and a changed timestamp triggers a new fetch.
+- **Revisions:** IESO reissues prices. In about 90 days, 22 or so hourly files per report were changed more than a day after delivery, some about 10 days later. IESO numbers every issue of a file. `fetched_items` records that number, and a higher one triggers a new fetch. File times aren't used, because IESO's two mirrors disagree about them.
 - **Reruns are safe:** existing rows are updated only when a value has changed, so there are no duplicates.
 - **Keeping the schedule on:** GitHub [disables schedules in public repos after 60 days without activity](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows). A monthly job commits a short coverage report (dates and row counts, no prices), which counts as activity.
 
@@ -155,7 +160,7 @@ Issues are public, so they contain only the source name and the error. If the wh
 
 Supabase's free plan has a [500 MB database quota](https://supabase.com/docs/guides/platform/database-size.md), counted across the whole organization and averaged over the billing period. Going over it brings a notice, then a grace period, then possibly a restriction in which requests are refused. It doesn't make the database read-only by itself.
 
-**Measured after the first full load on 24 December 2026:** 227 MB in total, with 1.34M price rows at 95 bytes each and 0.72M generator rows at 119 bytes each, indexes included. The yearly figures below apply those sizes to the expected number of rows.
+**Measured after the first full load on 24 December 2026:** 247 MB in total, including 20 MB for the filled Ontario months, with 1.58M price rows at 95 bytes each and 0.72M generator rows at 119 bytes each, indexes included. The yearly figures below apply those sizes to the expected number of rows.
 
 | Data | Working | Rows a year | MB a year |
 |---|---|---|---|
@@ -167,7 +172,7 @@ Supabase's free plan has a [500 MB database quota](https://supabase.com/docs/gui
 | Fuel types, all markets | 28 x 8,760 hours | 0.25M | 29 |
 | **Total** | | **2.95M** | **about 285** |
 
-- **Result:** the 400 MB warning would come after about 7 months, and the 500 MB limit after about 11.
+- **Result:** the 400 MB warning would come after about 6 months, and the 500 MB limit after about 10 and a half.
 - **Main driver:** each reserve node costs about 30 MB a year.
 - **Options when the warning fires:** drop nodes, reduce old 5-minute data to hourly averages, or move to a paid plan. This is the owner's decision; the job never deletes prices by itself.
 
@@ -200,7 +205,7 @@ A server becomes the better choice only if data is needed within minutes.
 
 **Estimated or unconfirmed**
 - How fast storage will grow. The size of a row is measured, but the yearly totals are calculated.
-- **Licensing:** reuse terms haven't been confirmed for any source. The N2EX prices belong to Nord Pool, which sells redistribution rights separately. The database therefore stays private and the repo contains no data.
+- **Licensing:** reuse terms haven't been confirmed for any source. The N2EX prices belong to Nord Pool, which sells redistribution rights separately. The two GitHub copies used for Ontario's missing months state no licence. The database therefore stays private, and the repo contains no data beyond the small samples its tests need.
 - **German reserve blocks:** local time is assumed from the product names.
 
 ## 12. Acceptance criteria
@@ -208,7 +213,7 @@ A server becomes the better choice only if data is needed within minutes.
 1. Every source in section 3 has data from its stated start to its latest publication, apart from the known gaps.
 2. An immediate second run adds no duplicate rows.
 3. After a deliberately skipped run, the next one fills the hole.
-4. A changed published timestamp causes a re-fetch and updates the stored price.
+4. A higher published version number causes a re-fetch and updates the stored price.
 5. Parser tests pass on small saved real samples from every source, and time tests cover both clock changes. The views show the same UTC times whatever time zone the reader's tool uses. N2EX is the exception: its test uses made-up prices in the real format, because the data belongs to Nord Pool.
 6. A forced failure opens an issue, and recovery closes it.
 7. The database can't be read with Supabase's public key, and no secret appears in the repo or logs.
@@ -219,7 +224,7 @@ A server becomes the better choice only if data is needed within minutes.
 | Risk | Response |
 |---|---|
 | Ontario data expires before it is saved | Build and backfill Ontario first; alert within hours |
-| The database fills up in about 11 months | Warning at 400 MB, options in section 9 |
+| The database fills up in 10 to 11 months | Warning at 400 MB, options in section 9 |
 | A provider changes its format or address | Fail loudly for that source, alert, keep the others running |
 | A provider blocks shared GitHub addresses | Throttle requests; move the same job to a small server if needed |
 | NESO starts new files each financial year | Find files by name in NESO's listing, not by fixed ID |
@@ -237,6 +242,8 @@ A server becomes the better choice only if data is needed within minutes.
 
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
+- **24 Dec 2026, owner's decision:** Ontario's missing months, May 2025 to September 2026, are filled with hourly prices from two copies on GitHub. Prices from before May 2025 stay out of scope.
+- **24 Dec 2026, after the independent audit:** IESO files are now tracked by version number, because its two mirrors show different file times. Time limits are shared fairly, and one unreadable file or silent provider no longer holds up the rest. The repo does hold small samples for tests, as criterion 5 says, so section 11 no longer claims otherwise.
 - **24 Dec 2026, after the first full load:** storage estimates replaced by measurements, which shorten the free plan's life from about 14 months to about 11. Exact start dates and gaps at the source added.
 - **24 Dec 2026, after the independent audit:** UK capacity was missing for most summer days and is now requested by London time. False UK zeros are skipped. German FCR prices for 3 October 2021, the one day with only a second tender, are kept. Section 7 now covers sources with several series, the UK forecast and new sources.
 - **24 Dec 2026, owner's decision:** all time series are stored and shown in UTC. Storage already was. The `starts_at_utc` column and the `fuel_history` view were added because some SQL tools display times in the reader's own zone.

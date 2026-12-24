@@ -2,7 +2,7 @@
 
 An hourly job that saves free power market data for Ontario, Great Britain and Germany to your own Postgres database. Some of this data disappears: Ontario's system operator (IESO) deletes its hourly price files after about 90 days.
 
-The repo holds code only, no market data. No source needs an API key.
+The repo holds the code and a few small samples for its tests, not the data itself. No source needs an API key.
 
 ## What it collects
 
@@ -110,7 +110,7 @@ Ontario publishes operating reserve prices only by node. To collect another one,
 
 ## Known gaps
 
-- **Ontario prices from 1 May 2025 to 24 September 2026** are no longer in IESO's free directory. Prices from before May 2025 are a different kind and aren't collected.
+- **Ontario prices from 1 May 2025 to 24 September 2026** are no longer in IESO's free directory, so a new copy of this archive starts after that. Prices from before May 2025 are a different kind and aren't collected.
 - **Ontario regulation prices:** IESO's public directory has no report for them.
 - **German intraday prices, available capacity and capacity auctions:** no source was found that is free, needs no account and is machine-readable.
 - **UK available capacity** is a forecast made two days ahead, not a measurement.
