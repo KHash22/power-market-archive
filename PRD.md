@@ -103,7 +103,7 @@ GitHub Actions (hourly, or started by hand for backfill)
 | `fuel_availability` | Output MW and available MW | market, fuel, start time |
 | `capacity_auctions` | Clearing price, unit, cleared MW, delivery period | market, auction, zone, season |
 | `fetched_items` | Which file or time window was fetched, and which published version | source, item |
-| `fetch_runs` | Start, finish, rows written and errors for each source and run | run |
+| `fetch_runs` | Start, finish, rows written and errors for each source and run, kept for 90 days | run |
 
 Prices are stored as exact decimals. Units differ and are recorded per series: for example, FCR is priced in EUR/MW per 4-hour block, but aFRR and mFRR in EUR/MW per hour.
 
@@ -225,5 +225,6 @@ A server becomes the better choice only if data is needed within minutes.
 
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
+- **24 Dec 2026:** Section 5 now says the run log is kept for 90 days, which the build already did to save space. No market data is ever deleted.
 - **24 Dec 2026:** N2EX clock moved from unconfirmed to verified. Static FFR records checked, in 4-hour blocks. The N2EX test sample noted as made-up.
 - **24 Dec 2026:** The 500 MB limit is a quota with a grace period, not a read-only switch. German reserve history extended to January 2021 and the UK index start fixed at 12 September 2016, both after retesting. Ontario capacity unit and the gap in generator output added. Section 7 now lists the failed-run alert that criterion 6 and section 13 already implied.
