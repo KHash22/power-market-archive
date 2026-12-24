@@ -1,0 +1,48 @@
+name: Fetch
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to spend fetching (up to 300 for a backfill)
+        type: number
+        default: 20
+
+permissions: {}
+
+# A run never overlaps another, and a new one waits instead of cancelling it.
+concurrency:
+  group: fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'schedule' && 45 || 330 }}
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Editable, because a plain install leaves out reserve_nodes.txt.
+      - run: pip install -e .
+      - name: Fetch new data
+        timeout-minutes: ${{ github.event_name == 'schedule' && 30 || 310 }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MINUTES: ${{ inputs.minutes || 20 }}
+        run: power-archive run --minutes "$MINUTES"
+      - name: Check freshness and database size
+        if: always()
+        timeout-minutes: 5
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: power-archive check --alert
