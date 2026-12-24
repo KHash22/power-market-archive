@@ -110,14 +110,14 @@ Ontario publishes operating reserve prices only by node. To collect another one,
 
 ## Known gaps
 
-- **Ontario prices from 1 May 2025 to mid-September 2026** are no longer in IESO's free directory. Prices from before May 2025 are a different kind and aren't collected.
+- **Ontario prices from 1 May 2025 to 24 September 2026** are no longer in IESO's free directory. Prices from before May 2025 are a different kind and aren't collected.
 - **Ontario regulation prices:** IESO's public directory has no report for them.
 - **German intraday prices, available capacity and capacity auctions:** no source was found that is free, needs no account and is machine-readable.
 - **UK available capacity** is a forecast made two days ahead, not a measurement.
 
 ## Storage limit
 
-Supabase's free plan allows 500 MB across your organization. Going over it brings a notice and a grace period, after which requests can be refused. The estimate is about 265 MB a year on top of the history, which would reach the limit after about 14 months. An alert opens at 400 MB. You can then drop reserve nodes, average old 5-minute prices by hour or move to a paid plan. The job never deletes prices itself.
+Supabase's free plan allows 500 MB across your organization. Going over it brings a notice and a grace period, after which requests can be refused. The first full load took 227 MB. New data should add about 285 MB a year, which would reach the limit after about 11 months. An alert opens at 400 MB. You can then drop reserve nodes, average old 5-minute prices by hour or move to a paid plan. The job never deletes prices itself.
 
 ## Licence and data terms
 
