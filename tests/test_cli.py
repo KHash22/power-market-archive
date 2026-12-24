@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -27,6 +27,9 @@ class Store:
 
     def last_success(self, source):
         return None
+
+    def first_run(self, source):
+        return datetime(2026, 1, 1, tzinfo=UTC)
 
     def last_error(self, source):
         return "boom"
@@ -90,10 +93,44 @@ def test_coverage_writes_the_report(store, tmp_path):
     assert (tmp_path / "COVERAGE.md").read_text().startswith("# Coverage")
 
 
-def test_a_failed_connection_reveals_nothing_about_the_database(store, monkeypatch, capsys):
+COMMANDS = pytest.mark.parametrize("command", [["run"], ["check"], ["coverage", "COVERAGE.md"]], ids=lambda c: c[0])
+SECRETS = ("fetcher", "abc", "hun", "ter2", "db.example")
+
+
+@COMMANDS
+@pytest.mark.parametrize("problem", [
+    psycopg.OperationalError('connection to "db.example" failed for user "fetcher.abc"'),
+    UnicodeError("label too long: db.example")], ids=lambda p: type(p).__name__)
+def test_a_failed_connection_reveals_nothing_about_the_database(store, monkeypatch, capsys, command, problem):
     def refuse(dsn):
-        raise psycopg.OperationalError('connection to "db.example" failed for user "fetcher.abc"')
+        raise problem
     monkeypatch.setattr(cli.Store, "connect", refuse)
-    assert cli.main(["run"]) == 1
+    assert cli.main(command) == 1
     shown = "".join(capsys.readouterr())
-    assert "database" in shown.lower() and "abc" not in shown and "db.example" not in shown
+    assert "database" in shown.lower() and not [part for part in SECRETS if part in shown]
+
+
+@COMMANDS
+@pytest.mark.parametrize("url", [
+    " postgresql://fetcher.abc:hunter2@db.example/postgres",
+    "postgresql://fetcher.abc:hun%ter2@db.example/postgres",
+    "postgresql://fetcher.abc:hun ter2@db.example/postgres",
+    "postgresql://fetcher.abc:hun\udc80ter2@db.example/postgres"],
+    ids=["leading space", "percent sign", "space", "not text"])
+def test_a_malformed_connection_string_is_never_quoted(monkeypatch, capsys, command, url):
+    # The driver refuses these while reading them, before it connects to anything, and quotes what it couldn't read.
+    monkeypatch.setenv("DATABASE_URL", url)
+    assert cli.main(command) == 1
+    shown = "".join(capsys.readouterr())
+    assert "DATABASE_URL" in shown and not [part for part in SECRETS if part in shown]
+
+
+@COMMANDS
+def test_losing_the_connection_later_reveals_nothing_either(store, monkeypatch, capsys, command):
+    def drop(*args):
+        raise psycopg.OperationalError('lost "db.example" for user "fetcher.abc"')
+    for name in ("log_run", "coverage", "last_success"):
+        monkeypatch.setattr(store, name, drop)
+    assert cli.main(command) == 1
+    shown = "".join(capsys.readouterr())
+    assert "OperationalError" in shown and not [part for part in SECRETS if part in shown]

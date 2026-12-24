@@ -26,6 +26,15 @@ def test_elexon_generation(fixture):
     assert not [name for name in fuels if name.startswith("int")]
 
 
+def test_elexon_generation_skips_half_hours_where_every_generator_is_zero(fixture):
+    # Real spells of false zeros: 11:00 and 11:30 on 23 January 2024, and 10:30 and 11:00 on 12 March.
+    fuels = elexon.parse_generation(fixture("elexon_generation_zeros.json")).fuels
+    ten, eleven = utc(2024, 3, 12, 10), utc(2024, 3, 12, 11)
+    assert {(f.fuel, f.starts_at): f.output_mw for f in fuels} == {
+        ("ccgt", ten): 15984, ("nuclear", ten): 3495, ("oil", ten): 0,
+        ("ccgt", eleven): 8041, ("nuclear", eleven): 1745, ("oil", eleven): 0}
+
+
 def test_elexon_availability(fixture):
     fuels = elexon.parse_availability(fixture("elexon_availability.json"), date(2024, 2, 3)).fuels
     ccgt = [f for f in fuels if f.fuel == "ccgt"]
@@ -74,6 +83,11 @@ def test_smard_generation(fixture):
 def test_regelleistung(fixture):
     fcr = index(regelleistung.parse_fcr(fixture("regelleistung_fcr.xlsx")))
     assert len(fcr) == 6 and fcr["regulation_fcr", utc(2026, 12, 21, 23)] == D("11.29")
+    # 12 June and 6 July 2021 have a second tender at 0 or no price. 3 October has only a second one.
+    tenders = regelleistung.parse_fcr(fixture("regelleistung_fcr_tenders.xlsx")).prices
+    assert len(tenders) == 18 and min(p.price for p in tenders) == D("46")
+    assert [p.price for p in tenders if p.starts_at >= utc(2021, 10, 2, 22)] == [
+        D("1634.52"), D("1395.4"), D("949.84"), D("868.8"), D("761.92"), D("720.52")]
     afrr = index(regelleistung.parse_afrr(fixture("regelleistung_afrr.xlsx")))
     assert len(afrr) == 24 and afrr["regulation_afrr_up_marginal", utc(2026, 12, 21, 23)] == D("1.54")
     mfrr = index(regelleistung.parse_mfrr(fixture("regelleistung_mfrr.xlsx")))

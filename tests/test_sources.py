@@ -40,8 +40,9 @@ def test_every_source_has_a_unique_name_and_a_freshness_limit():
     # Only finished auctions and finished history have nothing to watch.
     unwatched = {s.name for s in sources if s.watch is None}
     assert unwatched == {"ieso_generators_monthly", "ieso_capacity", "neso_balancing_reserve_old",
-                         "neso_response_old", "neso_stor", "neso_capacity", "elexon_availability"}
-    assert all(s.max_lag in (timedelta(hours=6), timedelta(hours=36)) for s in sources if s.watch)
+                         "neso_response_old", "neso_stor", "neso_capacity"}
+    limits = {"elexon_availability": (timedelta(0),)}  # a forecast has to stay ahead of now
+    assert all(s.max_lag in limits.get(s.name, (timedelta(hours=6), timedelta(hours=36))) for s in sources if s.watch)
 
 
 def test_reserve_nodes_match_the_prd():

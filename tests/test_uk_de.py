@@ -1,13 +1,13 @@
 import io
 import json
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal as D
 
 import openpyxl
 import pytest
 from conftest import utc
 
-from power_archive.model import NotPublished
+from power_archive.model import Item, NotPublished
 from power_archive.sources import elexon, neso, regelleistung, smard
 
 
@@ -42,6 +42,27 @@ def test_generation_is_averaged_to_whole_hours():
     assert (row.market, row.fuel, row.starts_at, row.output_mw) == ("GB", "ccgt", utc(2026, 12, 22), 150)
 
 
+def test_a_half_hour_with_every_generator_at_zero_was_not_published():
+    # Elexon now and then reports 0 MW for every generator at once, while the interconnectors still have readings.
+    zeros = [half(0, 30, "CCGT", 0), half(0, 30, "WIND", 0), half(0, 30, "INTFR", 2630)]
+    good = [half(0, 0, "CCGT", 100), half(0, 0, "WIND", 0)]
+    assert {f.fuel: f.output_mw for f in elexon.parse_generation(js({"data": good + zeros})).fuels} == {
+        "ccgt": 100, "wind": 0}
+    both = [{**row, "startTime": "2026-12-22T00:00:00Z"} for row in zeros] + zeros
+    assert elexon.parse_generation(js({"data": both})).fuels == []
+
+
+def test_an_hour_is_not_stored_until_both_halves_are_there():
+    # Otherwise the newest hour would be written from its first half alone.
+    body = js({"data": [half(0, 0, "CCGT", 0), half(1, 0, "CCGT", 100)]})
+    assert elexon.parse_generation(body).fuels == []
+
+
+def test_one_fuel_at_zero_is_a_real_reading():
+    body = js({"data": [half(0, m, fuel, mw) for m in (0, 30) for fuel, mw in (("CCGT", 100), ("COAL", 0))]})
+    assert {f.fuel: f.output_mw for f in elexon.parse_generation(body).fuels} == {"ccgt": 100, "coal": 0}
+
+
 def test_interconnectors_are_not_generators():
     body = js({"data": [half(0, 0, "INTFR", 1), half(0, 30, "INTFR", 1)]})
     assert elexon.parse_generation(body).fuels == []
@@ -55,6 +76,26 @@ def test_availability_covers_the_local_day():
     assert summer[0].available_mw == 27592 and summer[0].output_mw is None
     assert len(elexon.parse_availability(body("2026-10-25"), date(2026, 10, 25)).fuels) == 25
     assert len(elexon.parse_availability(body("2026-03-29"), date(2026, 3, 29)).fuels) == 23
+
+
+@pytest.mark.parametrize("day, asked", [
+    pytest.param((2024, 2, 3), "2024-02-01T23:59Z", id="winter"),
+    pytest.param((2024, 6, 10), "2024-06-08T22:59Z", id="summer"),
+    # London moves to summer time on 31 March 2024, so its midnight is an hour earlier from 1 April.
+    pytest.param((2024, 4, 1), "2024-03-30T23:59Z", id="last winter midnight"),
+    pytest.param((2024, 4, 2), "2024-03-31T22:59Z", id="first summer midnight"),
+    # It moves back on 27 October 2024.
+    pytest.param((2024, 10, 28), "2024-10-26T22:59Z", id="last summer midnight"),
+    pytest.param((2024, 10, 29), "2024-10-27T23:59Z", id="first winter midnight")])
+def test_availability_is_the_last_forecast_before_london_midnight(day, asked):
+    # A forecast made after midnight in London starts a day later, so it lacks the day that is wanted.
+    class Http:
+        def get(self, url, params):
+            self.asked = params["publishTime"]
+            return js({"data": []})
+    http, start = Http(), datetime(*day, tzinfo=UTC)
+    elexon.sources(http)[2].fetch(Item("day", "v", start, start + timedelta(days=1)))
+    assert http.asked == asked
 
 
 # --- NESO
@@ -163,6 +204,15 @@ def test_fcr_ignores_supplementary_tenders():
                  [datetime(2022, 3, 6), 2.0, "NEGPOS_00_04", 0.0])
     (row,) = regelleistung.parse_fcr(body).prices
     assert row.price == D("93.0")
+
+
+def test_fcr_uses_a_second_tender_only_for_blocks_without_a_first():
+    header = ["DATE_FROM", "TENDER_NUMBER", "PRODUCTNAME", "DE_SETTLEMENTCAPACITY_PRICE_[EUR/MW]"]
+    day = datetime(2021, 10, 3)
+    body = sheet(header, [day, 2.0, "NEGPOS_00_04", 1634.52], [day, 2.0, "NEGPOS_04_08", 7.0],
+                 [day, 1.0, "NEGPOS_04_08", "-"], [day, 2.0, "NEGPOS_08_12", "-"])
+    (row,) = regelleistung.parse_fcr(body).prices
+    assert (row.starts_at, row.price) == (utc(2021, 10, 2, 22), D("1634.52"))
 
 
 def test_afrr_keeps_average_and_marginal_by_direction():

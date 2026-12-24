@@ -111,7 +111,9 @@ def sources(http: Http) -> list[Source]:
                  parse_day_ahead, live="Date", watch=("price", "GB", "day_ahead"), max_lag=daily),
         # Each April the live file starts again and the past year moves to a new archive.
         _dataset(http, "neso_auctions", auctions, r"neso_response-reserve_results_summary(_fy\d+_\(archive\))?",
-                 parse_auctions, live="deliveryStart", watch=("price", "GB", "regulation_d%"), max_lag=daily),
+                 parse_auctions, live="deliveryStart",
+                 # Every response and reserve product in this file, which leaves out STOR: its auctions have ended.
+                 watch=("price", "GB", ("regulation_d%", "reserve_n%", "reserve_p%")), max_lag=daily),
         _dataset(http, "neso_balancing_reserve_old", "eac-br-auction-results",
                  r"neso_balancing-reserve_results_summary_.*", parse_auctions),
         _dataset(http, "neso_response_old", "dynamic-containment-data", r"dc,_dr_&_dm_results_summary_.*",

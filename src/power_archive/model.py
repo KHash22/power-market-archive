@@ -97,5 +97,8 @@ class Source:
     workers: int = 1
     # Alert limits: PRD section 7.
     max_silence: timedelta = timedelta(hours=6)
+    # The stored data that shows whether this source is up to date. A last entry in braces narrows it down:
+    #   ("price", market, product pattern or several, {"only": locations} or {"without": locations})
+    #   ("fuel", market, {"forecast": True})
     watch: tuple | None = None
     max_lag: timedelta | None = None

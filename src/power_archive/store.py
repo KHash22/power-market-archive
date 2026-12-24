@@ -1,5 +1,6 @@
 """Everything that reads or writes the database."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -129,21 +130,38 @@ class Store:
         return self._value("""select max(finished_at) from fetch_runs
                               where source = %s and error is null and items_failed = 0""", source)
 
+    def first_run(self, source: str) -> datetime | None:
+        """When the oldest run still in the log started, whether or not it went well."""
+        return self._value("select min(started_at) from fetch_runs where source = %s", source)
+
     def last_error(self, source: str) -> str | None:
         """The error from the source's most recent run that had one, even if later runs went well."""
         return self._value("""select (select error from fetch_runs where source = %s and error is not null
                                       order by finished_at desc limit 1)""", source)
 
-    def newest_price(self, market: str, product_pattern: str) -> datetime | None:
-        """Start of the newest price among products matching an SQL LIKE pattern."""
-        # One index lookup per series, instead of reading every price.
-        return self._value("""
-            select max((select max(p.starts_at) from prices p where p.series_id = s.id))
-            from series s where s.market = %s and s.product like %s""", market, product_pattern)
+    def stalest_price(self, market: str, products: str | Collection[str], only: Collection[str] | None = None,
+                      without: Collection[str] = ()) -> datetime | None:
+        """Start of the newest price of whichever product and location is furthest behind.
 
-    def newest_fuel(self, market: str) -> datetime | None:
-        """Start of the newest generator output. Capacity alone doesn't count: Britain's is forecast days ahead."""
-        return self._value("select max(starts_at) from fuel_availability where market = %s and output_mw is not null",
+        `products` is an SQL LIKE pattern, or several. `only` and `without` choose locations."""
+        patterns = [products] if isinstance(products, str) else list(products)
+        # One index lookup per series, instead of reading every price. A product that changes resolution
+        # starts a new series, and the one that ended then must not count as behind.
+        return self._value("""
+            select min(newest) from (
+              select max((select max(p.starts_at) from prices p where p.series_id = s.id)) as newest
+              from series s
+              where s.market = %s and s.product like any(%s::text[])
+                and s.location = any(coalesce(%s::text[], array[s.location])) and s.location <> all(%s::text[])
+              group by s.product, s.location) as latest""",
+            market, patterns, None if only is None else list(only), list(without))
+
+    def newest_fuel(self, market: str, forecast: bool = False) -> datetime | None:
+        """Start of the newest generator output or, for a forecast, of the newest available capacity.
+
+        They are asked for separately because Britain's capacity is forecast days ahead of its output."""
+        column = "available_mw" if forecast else "output_mw"
+        return self._value(f"select max(starts_at) from fuel_availability where market = %s and {column} is not null",
                            market)
 
     def size_bytes(self) -> int:

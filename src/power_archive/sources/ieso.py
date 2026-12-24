@@ -262,17 +262,17 @@ def sources(http: Http, nodes: Collection[str]) -> list[Source]:
 
     return [
         _report(http, "ieso_rt_ontario", "RealtimeOntarioZonalPrice", "xml", _body(parse_rt_ontario),
-                ("price", "ON", "real_time"), hourly),
+                ("price", "ON", "real_time", {"only": [ONTARIO]}), hourly),
         _report(http, "ieso_rt_zones", "RealtimeZonalEnergyPrices", "xml", _body(parse_rt_zones),
-                ("price", "ON", "real_time"), hourly),
+                ("price", "ON", "real_time", {"without": [ONTARIO]}), hourly),
         _report(http, "ieso_rt_reserve", "RealtimeORLMP", "csv", lambda body, _: parse_rt_reserve(body, nodes),
-                ("price", "ON", "real_time_reserve%"), hourly, tag=chosen),
+                ("price", "ON", "real_time_reserve%", {"only": nodes}), hourly, tag=chosen),
         _report(http, "ieso_da_ontario", "DAHourlyOntarioZonalPrice", "xml", _body(parse_da_ontario),
-                ("price", "ON", "day_ahead"), daily),
+                ("price", "ON", "day_ahead", {"only": [ONTARIO]}), daily),
         _report(http, "ieso_da_zones", "DAHourlyZonal", "xml", _body(parse_da_zones),
-                ("price", "ON", "day_ahead"), daily),
+                ("price", "ON", "day_ahead", {"without": [ONTARIO]}), daily),
         _report(http, "ieso_da_reserve", "DAHourlyORLMP", "csv", lambda body, _: parse_da_reserve(body, nodes),
-                ("price", "ON", "day_ahead_reserve%"), daily, tag=chosen),
+                ("price", "ON", "day_ahead_reserve%", {"only": nodes}), daily, tag=chosen),
         _report(http, "ieso_generators_daily", "GenOutputCapability", "xml", _body(parse_generators_day),
                 ("fuel", "ON"), hourly),
         # Finished months only: the daily files cover the current one.

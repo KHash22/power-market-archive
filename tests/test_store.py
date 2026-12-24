@@ -17,7 +17,9 @@ from conftest import utc
 from psycopg import errors
 from psycopg.conninfo import make_conninfo
 
+from power_archive import health
 from power_archive.model import Auction, Batch, Fuel, Item, Price, Series
+from power_archive.registry import all_sources, reserve_nodes
 from power_archive.store import CoverageRow, Store
 
 MIGRATIONS = sorted((Path(__file__).parents[1] / "migrations").glob("*.sql"))
@@ -393,18 +395,98 @@ def test_last_error_is_the_most_recent_one_even_after_a_good_run(store):
     assert store.last_error("ieso") == "newer"
 
 
-def test_newest_price_is_for_one_market_and_product_pattern(store):
-    def at(hour, **change):
-        return price("1", T0 + timedelta(hours=hour), Series(**{**ENERGY.__dict__, **change}))
-    assert store.newest_price("ON", "%") is None
+def test_the_first_run_counts_even_if_it_failed(store):
+    assert store.first_run("ieso") is None
+    log(store, T0 + timedelta(hours=1))
+    log(store, T0, error="listing failed")
+    log(store, T0 - timedelta(hours=1), source="elexon")
+    first = store.first_run("ieso")
+    assert first == T0 - timedelta(minutes=2) and first.tzinfo is UTC
+
+
+def at(hour, **change):
+    return price("1", T0 + timedelta(hours=hour), Series(**{**ENERGY.__dict__, **change}))
+
+
+def test_stalest_price_is_for_one_market_and_product_pattern(store):
+    assert store.stalest_price("ON", "%") is None
     store.save("ieso", [done(
-        at(1, product="real_time"), at(4, product="real_time_reserve_10s"), at(3, product="real_time_reserve_30r"),
+        at(0, product="real_time"), at(1, product="real_time"), at(4, product="real_time_reserve_10s"),
         at(5, product="day_ahead"), at(6, product="real_time", market="GB"))])
-    energy = store.newest_price("ON", "real_time")
+    energy = store.stalest_price("ON", "real_time")
     assert energy == T0 + timedelta(hours=1) and energy.tzinfo is UTC
-    assert store.newest_price("ON", "real_time_reserve%") == T0 + timedelta(hours=4)
-    assert store.newest_price("ON", "real_time_reserve") is None
-    assert store.newest_price("DE", "%") is None
+    assert store.stalest_price("ON", "real_time_reserve%") == T0 + timedelta(hours=4)
+    assert store.stalest_price("ON", "real_time_reserve") is None
+    assert store.stalest_price("DE", "%") is None
+
+
+def test_stalest_price_follows_the_product_or_location_furthest_behind(store):
+    reserve = [at(hour, product=f"real_time_reserve_{product}", location=node)
+               for product, node, hour in (("10s", "A", 9), ("30r", "A", 8), ("10s", "B", 7), ("30r", "B", 3))]
+    store.save("ieso", [done(*reserve, at(1, product="reserve_stor"))])
+    assert store.stalest_price("ON", "real_time_reserve%") == T0 + timedelta(hours=3)
+    assert store.stalest_price("ON", ("real_time_reserve_10%", "nothing%")) == T0 + timedelta(hours=7)
+    # A node taken off the list stops for good, so only the chosen ones count.
+    assert store.stalest_price("ON", "real_time_reserve%", only=("A",)) == T0 + timedelta(hours=8)
+    assert store.stalest_price("ON", "real_time_reserve%", without=["B"]) == T0 + timedelta(hours=8)
+
+
+def test_a_product_that_changed_resolution_is_not_behind(store):
+    # Germany's hourly day-ahead series ended when the auction moved to quarter hours.
+    store.save("smard", [done(at(1, product="day_ahead", minutes=60), at(5, product="day_ahead", minutes=15))])
+    assert store.stalest_price("ON", "day_ahead") == T0 + timedelta(hours=5)
+
+
+def test_stale_data_is_reported_for_its_own_source_and_no_other(store, db):
+    now = datetime.now(UTC)
+    old, new = now - timedelta(days=3), now - timedelta(hours=1)
+
+    def series(market, products, *locations):
+        return [Series(**{**ENERGY.__dict__, "market": market, "product": product, "location": location})
+                for product in products.split() for location in locations]
+    prices = {
+        "ieso_rt_ontario": series("ON", "real_time", "ONTARIO"),
+        "ieso_rt_zones": series("ON", "real_time", "TORONTO", "WEST"),
+        "ieso_rt_reserve": series("ON", "real_time_reserve_10s real_time_reserve_30r", *reserve_nodes()),
+        "ieso_da_ontario": series("ON", "day_ahead", "ONTARIO"),
+        "ieso_da_zones": series("ON", "day_ahead", "TORONTO", "WEST"),
+        "ieso_da_reserve": series("ON", "day_ahead_reserve_10s day_ahead_reserve_30r", *reserve_nodes()),
+        "elexon_intraday": series("GB", "intraday_index", "GB"),
+        "neso_day_ahead": series("GB", "day_ahead", "GB"),
+        "neso_auctions": series("GB", "regulation_dch regulation_drl reserve_pbr reserve_nqr reserve_psr", "GB"),
+        "neso_static_ffr": series("GB", "regulation_sffr", "GB"),
+        "smard_day_ahead": series("DE", "day_ahead", "DE-LU"),
+        "regelleistung_fcr": series("DE", "regulation_fcr", "DE"),
+        "regelleistung_afrr": series("DE", "regulation_afrr_up_average regulation_afrr_down_marginal", "DE"),
+        "regelleistung_mfrr": series("DE", "reserve_mfrr_up_average reserve_mfrr_down_marginal", "DE")}
+    fuels = {"ieso_generators_daily": Fuel("ON", "gas", new, 1), "elexon_generation": Fuel("GB", "ccgt", new, 1),
+             "smard_generation": Fuel("DE", "gas", new, 1),
+             "elexon_availability": Fuel("GB", "ccgt", now + timedelta(days=1), available_mw=1)}
+    # An auction that has ended, and a reserve node that is no longer on the list.
+    ended = [*series("GB", "reserve_stor", "GB"), *series("ON", "real_time_reserve_10s", "OLD-NODE")]
+    current = [s for group in prices.values() for s in group]
+    fresh = done(*(price("1", old, s) for s in [*ended, *current]), *(price("1", new, s) for s in current),
+                 *fuels.values())
+
+    sources = [source for source in all_sources(None) if source.watch]
+    assert {source.name for source in sources} == {*prices, *fuels}
+    for source in sources:
+        store.log_run(source.name, now - timedelta(days=9), now, 1, 0, 0, 1, None)
+
+    def reported():
+        return [p.title.removeprefix("Data out of date: ") for p in health.check(store, sources, now)]
+    store.save("setup", [fresh])
+    assert reported() == []
+    for name, group in prices.items():
+        for s in group:
+            db.execute("""delete from prices using series s where s.id = series_id and starts_at = %s
+                          and (market, product, location) = (%s, %s, %s)""", [new, s.market, s.product, s.location])
+            assert reported() == [name], s
+            store.save("setup", [fresh])
+    for name, fuel in fuels.items():
+        db.execute("delete from fuel_availability where (market, starts_at) = (%s, %s)", [fuel.market, fuel.starts_at])
+        assert reported() == [name]
+        store.save("setup", [fresh])
 
 
 def test_newest_fuel_is_the_newest_output_not_a_forecast(store):
@@ -415,6 +497,8 @@ def test_newest_fuel_is_the_newest_output_not_a_forecast(store):
                                Fuel("ON", "gas", T0 + timedelta(hours=7), 1))])
     newest = store.newest_fuel("GB")
     assert newest == T0 + timedelta(hours=1) and newest.tzinfo is UTC
+    assert store.newest_fuel("GB", forecast=True) == T0 + timedelta(days=2)
+    assert store.newest_fuel("ON", forecast=True) is None
 
 
 def test_size_is_the_whole_database(store, db):

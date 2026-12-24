@@ -43,10 +43,13 @@ def block_start(day: date, product: str) -> datetime:
 def parse_fcr(body: bytes) -> Batch:
     rows = _rows(body)
     column = FCR_PRICE_OLD if FCR_PRICE_OLD in rows[0] else FCR_PRICE
-    # Tender 2 is an occasional top-up for the same blocks, at 0 or no price.
+    # Tender 2 is an occasional top-up for the same blocks, at 0 or no price. On 3 October 2021 it was the only one.
+    blocks: dict[datetime, dict] = {}
+    for row in sorted(rows, key=lambda row: row["TENDER_NUMBER"]):
+        blocks.setdefault(block_start(row["DATE_FROM"], row["PRODUCTNAME"]), row)
     return Batch(prices=[
-        Price(FCR, block_start(row["DATE_FROM"], row["PRODUCTNAME"]), Decimal(str(row[column])))
-        for row in rows if row["TENDER_NUMBER"] == 1 and row[column] not in (None, "-")])
+        Price(FCR, start, Decimal(str(row[column])))
+        for start, row in blocks.items() if row[column] not in (None, "-")])
 
 
 def _parse_up_down(body: bytes, product: str) -> Batch:

@@ -11,6 +11,7 @@ import requests
 
 from . import alerts, coverage, health
 from .http import Http
+from .model import Source
 from .registry import all_sources
 from .runner import run_all
 from .store import Store
@@ -36,24 +37,32 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(f"no source starts with {args.only}")
     try:
         store = Store.connect(os.environ["DATABASE_URL"])
-    except psycopg.OperationalError:
-        # The driver's message names the host and user, and these logs are public.
+    except Exception:
+        # These logs are public. The driver's messages name the host and user, and a connection string it
+        # can't read is quoted, password included. Not every such error is one of the driver's own types.
         print("Could not connect to the database. Check DATABASE_URL and that the project is running.", file=sys.stderr)
         return 1
+    try:
+        with store:
+            return _command(args, sources, store, now)
+    except psycopg.OperationalError as problem:
+        print(f"The database stopped responding ({type(problem).__name__}).", file=sys.stderr)
+        return 1
 
-    with store:
-        if args.command == "run":
-            failing = run_all(sources, store, now, args.minutes * 60)
-            return 1 if len(failing) == len(sources) else 0
-        if args.command == "coverage":
-            args.path.write_text(coverage.render(store.coverage(), now))
-            return 0
-        problems = health.check(store, sources, now)
-        for problem in problems:
-            print(f"{problem.title}: {problem.detail}")
-        if args.alert:
-            alerts.sync(problems, requests.Session(), os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"])
+
+def _command(args: argparse.Namespace, sources: list[Source], store: Store, now: datetime) -> int:
+    if args.command == "run":
+        failing = run_all(sources, store, now, args.minutes * 60)
+        return 1 if len(failing) == len(sources) else 0
+    if args.command == "coverage":
+        args.path.write_text(coverage.render(store.coverage(), now))
         return 0
+    problems = health.check(store, sources, now)
+    for problem in problems:
+        print(f"{problem.title}: {problem.detail}")
+    if args.alert:
+        alerts.sync(problems, requests.Session(), os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"])
+    return 0
 
 
 if __name__ == "__main__":
