@@ -1,7 +1,8 @@
 """The shapes every source produces and the store accepts."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 
@@ -84,3 +85,17 @@ class Item:
 class Plan:
     items: list[Item]  # to fetch, newest first
     gone: list[str] = field(default_factory=list)  # recorded keys the source no longer publishes
+
+
+@dataclass
+class Source:
+    """One feed: how to plan it, how to fetch it, and when to worry about it."""
+
+    name: str
+    plan: Callable[[dict[str, str], datetime], Plan]
+    fetch: Callable[[Item], Batch]
+    workers: int = 1
+    # Alert limits: PRD section 7.
+    max_silence: timedelta = timedelta(hours=6)
+    watch: tuple | None = None
+    max_lag: timedelta | None = None

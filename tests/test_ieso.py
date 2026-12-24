@@ -122,7 +122,7 @@ def test_capacity_auction(fixture):
         ("2027", "Summer", date(2027, 5, 1), date(2027, 10, 31), D("521"), D("2309.9")),
         ("2027", "Winter", date(2027, 11, 1), date(2028, 4, 30), D("333"), D("1875.7"))]
     assert {a.zone for a in rows} == {"ONTARIO", "BRUCE", "EAST"}
-    assert total[0].unit == "CAD/MW-day"
+    assert total[0].unit == "CAD/MW per business day"
 
 
 def test_an_error_page_is_not_mistaken_for_data():

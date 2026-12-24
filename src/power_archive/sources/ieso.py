@@ -1,14 +1,18 @@
 """Parsers for the public reports of IESO, Ontario's system operator."""
 
 import csv
+import hashlib
 import xml.etree.ElementTree as ET
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from xml.etree.ElementTree import Element
 
-from power_archive.model import Auction, Batch, Fuel, NotPublished, Price, Series
+from power_archive.http import Http
+from power_archive.model import Auction, Batch, Fuel, Item, NotPublished, Plan, Price, Series, Source
+from power_archive.plan import plan_listing, read_listing
 
+PUBLIC = "https://reports-public.ieso.ca/public"
 EST = timezone(timedelta(hours=-5))  # IESO keeps standard time all year
 ONTARIO = "ONTARIO"
 RESERVE_PRODUCTS = {"10S": "10s", "10N": "10n", "30R": "30r"}  # report name: ours
@@ -171,7 +175,7 @@ def parse_capacity(body: bytes, year: str) -> Batch:
         if price is not None:
             starts_on, ends_on = periods[season]
             auctions.append(Auction("ON", year, zone, season, starts_on, ends_on, price,
-                                    "CAD", "CAD/MW-day", cleared.get((zone, season))))
+                                    "CAD", "CAD/MW per business day", cleared.get((zone, season))))
     if not auctions:
         raise NotPublished("the capacity report has no clearing prices yet")
     return Batch(auctions=auctions)
@@ -246,3 +250,50 @@ def _number(parent: Element, tag: str) -> Decimal | None:
 
 def _decimal(text: str) -> Decimal | None:
     return Decimal(text) if text.strip() else None
+
+
+def sources(http: Http, nodes: Collection[str]) -> list[Source]:
+    # Reserve files hold every node. Changing the chosen ones changes this tag, so files are read again.
+    chosen = hashlib.sha256("\n".join(sorted(nodes)).encode()).hexdigest()[:8]
+    hourly, daily = timedelta(hours=6), timedelta(hours=36)
+
+    def last_month(key: str, now: datetime) -> bool:
+        return "202401" <= key < f"{now.astimezone(EST):%Y%m}"
+
+    return [
+        _report(http, "ieso_rt_ontario", "RealtimeOntarioZonalPrice", "xml", _body(parse_rt_ontario),
+                ("price", "ON", "real_time"), hourly),
+        _report(http, "ieso_rt_zones", "RealtimeZonalEnergyPrices", "xml", _body(parse_rt_zones),
+                ("price", "ON", "real_time"), hourly),
+        _report(http, "ieso_rt_reserve", "RealtimeORLMP", "csv", lambda body, _: parse_rt_reserve(body, nodes),
+                ("price", "ON", "real_time_reserve%"), hourly, tag=chosen),
+        _report(http, "ieso_da_ontario", "DAHourlyOntarioZonalPrice", "xml", _body(parse_da_ontario),
+                ("price", "ON", "day_ahead"), daily),
+        _report(http, "ieso_da_zones", "DAHourlyZonal", "xml", _body(parse_da_zones),
+                ("price", "ON", "day_ahead"), daily),
+        _report(http, "ieso_da_reserve", "DAHourlyORLMP", "csv", lambda body, _: parse_da_reserve(body, nodes),
+                ("price", "ON", "day_ahead_reserve%"), daily, tag=chosen),
+        _report(http, "ieso_generators_daily", "GenOutputCapability", "xml", _body(parse_generators_day),
+                ("fuel", "ON"), hourly),
+        # Finished months only: the daily files cover the current one.
+        _report(http, "ieso_generators_monthly", "GenOutputCapabilityMonth", "csv", _body(parse_generators_month),
+                keep=last_month),
+        _report(http, "ieso_capacity", "CA-PostAuction", "xml", parse_capacity),
+    ]
+
+
+def _body(parse: Callable[[bytes], Batch]) -> Callable[[bytes, str], Batch]:
+    return lambda body, _: parse(body)
+
+
+def _report(http: Http, name: str, report: str, extension: str, parse: Callable[[bytes, str], Batch],
+            watch: tuple | None = None, max_lag: timedelta | None = None, tag: str = "",
+            keep: Callable[[str, datetime], bool] = lambda key, now: True) -> Source:
+    def plan(seen: dict[str, str], now: datetime) -> Plan:
+        published = read_listing(http.get(f"{PUBLIC}/{report}/").decode(), report)
+        return plan_listing({key: f"{stamp} {tag}".strip() for key, stamp in published.items() if keep(key, now)}, seen)
+
+    def fetch(item: Item) -> Batch:
+        return parse(http.get(f"{PUBLIC}/{report}/PUB_{report}_{item.key}.{extension}"), item.key)
+
+    return Source(name, plan, fetch, workers=4, watch=watch, max_lag=max_lag)

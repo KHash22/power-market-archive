@@ -42,12 +42,12 @@ def by_month(start: datetime, until: datetime) -> list[Window]:
 
 
 def plan_windows(windows: list[Window], seen: dict[str, str], now: datetime,
-                 settle: timedelta, lookback: timedelta, prefix: str = "") -> Plan:
+                 settle: timedelta, lookback: timedelta | None = None, prefix: str = "") -> Plan:
     """Plan date ranges for sources that are queried by time.
 
     A range is read again on every run until `settle` after it ends, then once more in full.
     Before that, a rerun starts `lookback` before the last successful fetch, so an outage of
-    any length is covered.
+    any length is covered. Without a lookback the whole range is read every time.
     """
     items = []
     for start, end in reversed(windows):
@@ -58,6 +58,6 @@ def plan_windows(windows: list[Window], seen: dict[str, str], now: datetime,
         if end + settle <= now:
             items.append(Item(key, FINAL, start, end))
         else:
-            since = max(start, datetime.fromisoformat(last) - lookback) if last else start
+            since = max(start, datetime.fromisoformat(last) - lookback) if last and lookback else start
             items.append(Item(key, now.isoformat(), since, end))
     return Plan(items)

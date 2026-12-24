@@ -1,26 +1,12 @@
 """Running sources: fetch what is planned, store it, and keep one failure from spreading."""
 
 import time
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
-from .model import Batch, Item, NotPublished, Plan
+from .model import Batch, Item, NotPublished, Source
 
 CHUNK = 24  # items saved per transaction
-
-
-@dataclass
-class Source:
-    name: str
-    plan: Callable[[dict[str, str], datetime], Plan]
-    fetch: Callable[[Item], Batch]
-    workers: int = 1
-    # Alert limits: PRD section 7.
-    max_silence: timedelta = timedelta(hours=6)
-    watch: tuple | None = None
-    max_lag: timedelta | None = None
 
 
 def run_source(source: Source, store, now: datetime, seconds: float, clock=time.monotonic) -> bool:

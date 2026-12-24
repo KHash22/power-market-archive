@@ -149,11 +149,20 @@ def sheet(*rows):
 
 def test_fcr_uses_the_german_price():
     body = sheet(["DATE_FROM", "PRODUCTNAME", "CROSSBORDER_SETTLEMENTCAPACITY_PRICE_[EUR/MW]",
-                  "GERMANY_SETTLEMENTCAPACITY_PRICE_[EUR/MW]"],
-                 [datetime(2026, 12, 22), "NEGPOS_04_08", 81.9, 29.94])
+                  "GERMANY_SETTLEMENTCAPACITY_PRICE_[EUR/MW]", "TENDER_NUMBER"],
+                 [datetime(2026, 12, 22), "NEGPOS_04_08", 81.9, 29.94, 1.0])
     (row,) = regelleistung.parse_fcr(body).prices
     assert (row.series.product, row.price, row.starts_at) == ("regulation_fcr", D("29.94"), utc(2026, 12, 22, 3))
     assert row.series.unit == "EUR/MW per 4h block"
+
+
+def test_fcr_ignores_supplementary_tenders():
+    # On 6 March 2022 a second tender for the same blocks cleared at 0. It isn't the market price.
+    header = ["DATE_FROM", "TENDER_NUMBER", "PRODUCTNAME", "DE_SETTLEMENTCAPACITY_PRICE_[EUR/MW]"]
+    body = sheet(header, [datetime(2022, 3, 6), 1.0, "NEGPOS_00_04", 93.0],
+                 [datetime(2022, 3, 6), 2.0, "NEGPOS_00_04", 0.0])
+    (row,) = regelleistung.parse_fcr(body).prices
+    assert row.price == D("93.0")
 
 
 def test_afrr_keeps_average_and_marginal_by_direction():
