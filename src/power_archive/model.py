@@ -68,6 +68,14 @@ class Batch:
         self.auctions += other.auctions
 
 
+class Incomplete(Exception):
+    """Only part of an item could be read. Those rows are stored, but the item counts as failed and stays outstanding."""
+
+    def __init__(self, reason: str, batch: Batch):
+        super().__init__(reason)
+        self.batch = batch
+
+
 FINAL = "final"  # version of an item that will not change again
 
 
@@ -83,7 +91,7 @@ class Item:
 
 @dataclass
 class Plan:
-    items: list[Item]  # to fetch, newest first
+    items: list[Item]  # to fetch, in this order
     gone: list[str] = field(default_factory=list)  # recorded keys the source no longer publishes
 
 

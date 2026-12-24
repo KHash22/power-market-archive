@@ -8,17 +8,9 @@ from datetime import UTC, datetime
 import requests
 
 from .http import TEMPORARY, OutOfTime, deadline
-from .model import Batch, Item, NotPublished, Source
+from .model import Batch, Incomplete, Item, NotPublished, Source
 
 CHUNK = 24  # items saved per transaction
-
-
-class Incomplete(Exception):
-    """Only part of an item could be read. Those rows are stored, but the item counts as failed and stays outstanding."""
-
-    def __init__(self, reason: str, batch: Batch):
-        super().__init__(reason)
-        self.batch = batch
 
 
 def run_source(source: Source, store, now: datetime, seconds: float, clock=time.monotonic) -> bool:

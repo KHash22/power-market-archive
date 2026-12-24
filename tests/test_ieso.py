@@ -5,7 +5,7 @@ import pytest
 from conftest import utc
 
 from power_archive.model import NotPublished
-from power_archive.runner import Incomplete
+from power_archive.model import Incomplete
 from power_archive.sources import ieso
 
 NODES = ("RICHVIEW-230.REFERENCE:LMP", "NEXTSTAR-LT.T12")

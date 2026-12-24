@@ -8,8 +8,8 @@ from conftest import utc
 
 from power_archive import http as client
 from power_archive.http import Http, OutOfTime, deadline
-from power_archive.model import Batch, Item, NotPublished, Plan, Price, Series, Source
-from power_archive.runner import CHUNK, Incomplete, run_all, run_source
+from power_archive.model import Batch, Incomplete, Item, NotPublished, Plan, Price, Series, Source
+from power_archive.runner import CHUNK, run_all, run_source
 
 NOW = utc(2026, 12, 24, 12)
 SERIES = Series("ON", "real_time", "ONTARIO", "CAD", "CAD/MWh", 5, "IESO")

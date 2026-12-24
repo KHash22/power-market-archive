@@ -11,9 +11,8 @@ from xml.etree.ElementTree import Element
 import requests
 
 from power_archive.http import Http
-from power_archive.model import Auction, Batch, Fuel, Item, NotPublished, Plan, Price, Series, Source
+from power_archive.model import Auction, Batch, Fuel, Incomplete, Item, NotPublished, Plan, Price, Series, Source
 from power_archive.plan import plan_listing, read_listing
-from power_archive.runner import Incomplete
 
 PUBLIC = "https://reports-public.ieso.ca/public"
 EST = timezone(timedelta(hours=-5))  # IESO keeps standard time all year
