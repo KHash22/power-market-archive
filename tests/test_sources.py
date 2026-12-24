@@ -1,13 +1,15 @@
 """Listing and downloading: what each provider is asked for, and when."""
 
+import itertools
 import json
 from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import requests
 from conftest import utc
 
-from power_archive.model import FINAL, NotPublished
+from power_archive.model import FINAL, Item, NotPublished
 from power_archive.registry import all_sources, reserve_nodes
 from power_archive.sources import elexon, ieso, neso, regelleistung, smard
 
@@ -56,7 +58,49 @@ def listing(report, *entries):
                    for key, stamp in entries).encode()
 
 
-def test_ieso_downloads_the_file_it_planned(fixture):
+class Mirrors:
+    """IESO's two servers: `behind` has not received the newest version yet. Requests alternate between them."""
+
+    def __init__(self, report, ahead, behind):
+        self.report, self.servers, self.calls = report, itertools.cycle([ahead, behind]), []
+
+    def get(self, url, params=None, lane="", gap=0.0):
+        files, name = next(self.servers), url.rpartition("/")[2]
+        self.calls.append(name)
+        if not name:
+            return "".join(f'<a href="{f}">{f}</a>  {stamp}  2K\n' for f, (stamp, _) in files.items()).encode()
+        if name not in files:
+            response = requests.Response()
+            response.status_code = 404
+            raise requests.HTTPError("404 Not Found", response=response)
+        return files[name][1]
+
+
+def rt_ontario(price):
+    return f"""<Document><DocBody><DeliveryDate>2026-12-24</DeliveryDate><DeliveryHour>14</DeliveryHour>
+        <ZonalPrice><Interval>1</Interval><LmpCap>{price}</LmpCap><LossPriceCap/><CongPriceCap/></ZonalPrice>
+        </DocBody></Document>""".encode()
+
+
+def test_ieso_reads_the_numbered_file_and_leaves_it_for_later_if_a_mirror_lacks_it():
+    report = "RealtimeOntarioZonalPrice"
+    name = f"PUB_{report}_2026122414"
+    old, new = rt_ontario(1), rt_ontario(2)
+    behind = {f"{name}.xml": ("24-Dec-2026 13:47", old), f"{name}_v9.xml": ("24-Dec-2026 13:47", old)}
+    ahead = {f"{name}.xml": ("24-Dec-2026 13:51", new), f"{name}_v9.xml": ("24-Dec-2026 13:46", old),
+             f"{name}_v10.xml": ("24-Dec-2026 13:51", new)}
+    http = Mirrors(report, ahead, behind)
+    source = named(ieso.sources(http, ("X",)), "ieso_rt_ontario")
+
+    (item,) = source.plan({}, NOW).items  # listed by the mirror that is ahead
+    with pytest.raises(NotPublished):  # but asked of the one that is behind, which has only the old price
+        source.fetch(item)
+    assert [p.price for p in source.fetch(item).prices] == [2]
+    assert http.calls == ["", f"{name}_v10.xml", f"{name}_v10.xml"]
+    assert source.plan({item.key: item.version}, NOW).items == []  # listed by the one that is behind
+
+
+def test_ieso_files_without_a_number_are_read_by_their_plain_name(fixture):
     http = FakeHttp({"_2026122412.xml": fixture("ieso_rt_ontario.xml"),
                      "/RealtimeOntarioZonalPrice/": listing("RealtimeOntarioZonalPrice", ("2026122412", "24-Dec-2026 11:55"))})
     source = named(ieso.sources(http, ("X",)), "ieso_rt_ontario")
@@ -64,6 +108,17 @@ def test_ieso_downloads_the_file_it_planned(fixture):
     assert len(source.fetch(item).prices) == 12
     assert http.calls[-1][0] == (
         "https://reports-public.ieso.ca/public/RealtimeOntarioZonalPrice/PUB_RealtimeOntarioZonalPrice_2026122412.xml")
+
+
+def test_other_ieso_download_errors_are_still_errors():
+    class Broken(Mirrors):
+        def get(self, url, **kwargs):
+            response = requests.Response()
+            response.status_code = 503
+            raise requests.HTTPError("503", response=response)
+    source = named(ieso.sources(Broken("", {}, {}), ("X",)), "ieso_rt_ontario")
+    with pytest.raises(requests.HTTPError):
+        source.fetch(Item("2026122414", "v10"))
 
 
 def test_adding_a_reserve_node_reads_the_files_again():

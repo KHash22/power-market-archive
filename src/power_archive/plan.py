@@ -9,19 +9,34 @@ Window = tuple[datetime, datetime]
 
 
 def read_listing(html: str, report: str) -> dict[str, str]:
-    """Map each dated file of an IESO report to its published time.
+    """Map each dated file of an IESO report to its published version, such as "v12".
 
-    IESO reissues files with corrected prices, and the published time is what changes.
+    IESO reissues files with corrected prices and numbers every issue. The listing comes from two
+    mirrors that show times a minute or two apart, so a time only counts for a file with no number.
     """
-    found = re.findall(rf'href="PUB_{re.escape(report)}_(\d+)\.\w+">[^<]*</a>\s+(\S+ \S+)', html)
+    found = re.findall(rf'href="PUB_{re.escape(report)}_(\d+)(?:_v(\d+))?\.\w+">[^<]*</a>\s+(\S+ \S+)', html)
     if not found:
         raise ValueError(f"no {report} files found in the listing page")
-    return dict(found)
+    newest: dict[str, tuple[int, str]] = {}
+    for key, number, time in found:
+        newest[key] = max(newest.get(key, (0, "")), (int(number or 0), time))
+    return {key: f"v{number}" if number else time for key, (number, time) in newest.items()}
 
 
 def plan_listing(published: dict[str, str], seen: dict[str, str]) -> Plan:
-    new = [Item(key, version) for key, version in published.items() if seen.get(key) != version]
-    return Plan(sorted(new, key=lambda i: i.key, reverse=True), [k for k in seen if k not in published])
+    new = [Item(key, version) for key, version in published.items() if _is_news(version, seen.get(key))]
+    new.sort(key=lambda i: i.key, reverse=True)
+    # From both ends in turn: the newest are wanted first, and the oldest are the next to be deleted.
+    items = [new.pop(-(n % 2)) for n in range(len(new))]
+    return Plan(items, [k for k in seen if k not in published])
+
+
+def _is_news(version: str, seen: str | None) -> bool:
+    """A lower number isn't: it comes from a mirror that is behind the one read before."""
+    new, old = (re.fullmatch(r"v(\d+)(.*)", text or "") for text in (version, seen))
+    if new and old and new[2] == old[2]:
+        return int(new[1]) > int(old[1])
+    return version != seen
 
 
 def by_days(start: datetime, days: int, until: datetime) -> list[Window]:

@@ -12,15 +12,35 @@ DAY = timedelta(days=1)
 LISTING = """
 <a href="PUB_Rt.xml">PUB_Rt.xml</a>     24-Dec-2026 13:50  2.7K  Report
 <a href="PUB_Rt_2026091516.xml">PUB_Rt_2026091516.xml</a>     25-Sep-2026 10:56  2.8K  Report
+<a href="PUB_Rt_2026091516_v9.xml">PUB_Rt_2026091516_v9.xml</a>  15-Sep-2026 16:46  2.8K  Report
+<a href="PUB_Rt_2026091516_v10.xml">PUB_Rt_2026091516_v10.xml</a> 15-Sep-2026 16:51  2.8K  Report
 <a href="PUB_Rt_2026091516_v12.xml">PUB_Rt_2026091516_v12.xml</a> 25-Sep-2026 10:56  2.8K  Report
+<a href="PUB_Rt_2026091516_v2.xml">PUB_Rt_2026091516_v2.xml</a>  15-Sep-2026 16:11  2.8K  Report
 <a href="PUB_Rt_2026091517.xml">PUB_Rt_2026091517.xml</a>     15-Sep-2026 17:01  2.8K  Report
-<a href="PUB_RtOther_2026091517.xml">PUB_RtOther_2026091517.xml</a>  15-Sep-2026 17:01  2.8K  Report
+<a href="PUB_RtOther_2026091517_v3.xml">PUB_RtOther_2026091517_v3.xml</a>  15-Sep-2026 17:01  2.8K  Report
 """
 
 
-def test_listing_gives_each_file_its_published_time():
-    assert read_listing(LISTING, "Rt") == {
-        "2026091516": "25-Sep-2026 10:56", "2026091517": "15-Sep-2026 17:01"}
+def test_a_listing_gives_each_file_its_highest_number_or_else_its_time():
+    # Compared as numbers: as text, v9 would beat v12.
+    assert read_listing(LISTING, "Rt") == {"2026091516": "v12", "2026091517": "15-Sep-2026 17:01"}
+
+
+def test_the_mirrors_different_file_times_do_not_look_like_revisions():
+    other = LISTING.replace("10:56", "10:58")
+    seen = read_listing(LISTING, "Rt")
+    assert plan_listing(read_listing(other, "Rt"), seen).items == []
+
+
+@pytest.mark.parametrize("published, recorded, fetched", [
+    ("v13", "v12", True), ("v10", "v9", True), ("v12", "v12", False),
+    ("v9", "v10", False),  # this mirror is behind the one that was read before
+    ("v12", "25-Sep-2026 10:56", True),  # recorded before versions were numbers
+    ("25-Sep-2026 10:58", "25-Sep-2026 10:56", True), ("25-Sep-2026 10:56", "25-Sep-2026 10:56", False),
+    ("v12 nodes2", "v12 nodes1", True), ("v11 nodes2", "v12 nodes1", True), ("v11 nodes1", "v12 nodes1", False),
+])
+def test_only_a_newer_version_is_fetched(published, recorded, fetched):
+    assert bool(plan_listing({"a": published}, seen={"a": recorded}).items) == fetched
 
 
 def test_an_unreadable_listing_is_an_error_not_an_empty_plan():
@@ -29,10 +49,26 @@ def test_an_unreadable_listing_is_an_error_not_an_empty_plan():
         read_listing("<html>maintenance</html>", "Rt")
 
 
-def test_new_and_revised_files_are_fetched_newest_first():
-    published = {"01": "a", "02": "b2", "03": "c"}
-    plan = plan_listing(published, seen={"01": "a", "02": "b1"})
-    assert [(i.key, i.version) for i in plan.items] == [("03", "c"), ("02", "b2")]
+def test_new_and_revised_files_are_fetched_from_both_ends():
+    published = {"01": "v1", "02": "v2", "03": "v1", "04": "v1", "05": "v1"}
+    plan = plan_listing(published, seen={"01": "v1", "02": "v1"})
+    assert [(i.key, i.version) for i in plan.items] == [("05", "v1"), ("02", "v2"), ("04", "v1"), ("03", "v1")]
+
+
+def test_a_long_backlog_reaches_new_files_at_once_and_old_ones_before_they_expire():
+    # Every file was recorded by its time, so all are read again, over many runs that each manage only 40.
+    # Each hour one file appears and the oldest is deleted.
+    seen, lost = {f"{n:04}": "25-Sep-2026 10:56" for n in range(2000)}, []
+    for hour in range(1, 61):
+        published = {f"{n:04}": "v12" for n in range(hour, 2000 + hour)}
+        plan = plan_listing(published, seen)
+        lost += [key for key in plan.gone if seen[key] != "v12"]
+        for key in plan.gone:
+            del seen[key]
+        seen.update({item.key: item.version for item in plan.items[:40]})
+        assert seen.get(f"{1999 + hour:04}") == "v12"
+    assert lost == ["0000"]  # deleted before the first run could reach it
+    assert seen == published
 
 
 def test_deleted_files_are_forgotten():
