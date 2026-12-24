@@ -1,6 +1,6 @@
 # PRD: power-market-archive
 
-Status: approved, in build. Last updated 24 December 2026.
+Status: live since 24 December 2026, in its first 7 days of unattended running. Last updated 24 December 2026.
 
 ## 1. Problem and goal
 
@@ -243,6 +243,7 @@ A server becomes the better choice only if data is needed within minutes.
 
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
+- **24 Dec 2026, published:** acceptance criteria 1 to 7 checked, on the live system wherever that was possible. A run after a gap of two and a half hours filled every missing Ontario interval. A forced alert opened one issue, didn't repeat it, and closed on recovery. Criterion 8, 7 days unattended, is still running.
 - **24 Dec 2026, owner's decision:** Ontario's missing months, May 2025 to September 2026, are filled with hourly prices from two copies on GitHub. Prices from before May 2025 stay out of scope.
 - **24 Dec 2026, after the final audit:** a source that runs out of time before storing anything now counts as failed, so the alert can see it. A UK hour with a false-zero half is left out. One fuel that stops is no longer hidden by the others.
 - **24 Dec 2026, after the independent audit:** IESO files are now tracked by version number, because its two mirrors show different file times. Time limits are shared fairly, and one unreadable file or silent provider no longer holds up the rest. The repo does hold small samples for tests, as criterion 5 says, so section 11 no longer claims otherwise.
