@@ -1,0 +1,47 @@
+name: Coverage
+
+# GitHub turns off schedules in a public repo after 60 days without activity.
+# The monthly commit is that activity, so it is made even if the report fails.
+on:
+  schedule:
+    - cron: "41 5 1 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Write the report
+        id: report
+        timeout-minutes: 10
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: power-archive coverage COVERAGE.md
+      - name: Commit
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ steps.report.outcome }}
+        run: |
+          message="Keep schedules on (coverage report failed)"
+          if [ "$REPORT" = success ]; then
+            git add COVERAGE.md
+            message="Update coverage report"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "$message"
+          gh auth setup-git
+          git push
