@@ -76,7 +76,8 @@ The German day-ahead auction moved to 15-minute prices on 1 October 2025. SMARD 
 - **German available capacity:** output only. Outage data needs an ENTSO-E account.
 - **German capacity auctions:** the first closed on [8 September 2026](https://bundesnetzagentur.de/SharedDocs/Pressemitteilungen/EN/2026/20260721_StromVKG.html). No machine-readable results source has been found yet.
 - **Ontario generator output can be understated.** Some units, mostly gas, publish no output reading for some hours, and the fuel total adds up only what is published.
-- **UK available capacity is a forecast,** published 2 to 14 days ahead, not a measured value. The 2-day-ahead figure is used for every hour of the day.
+- **UK available capacity is a forecast,** published 2 to 14 days ahead, not a measured value. The 2-day-ahead figure, from the last forecast issued before midnight in London, is used for every hour of the day.
+- **UK generator output has false zeros at the source.** Elexon sometimes reports 0 MW for every generator at once. Those half-hours are treated as missing. Half-hours next to them can be far too low, and are stored as published.
 
 ## 5. Architecture and data flow
 
@@ -136,8 +137,8 @@ How each market's published times are converted:
 
 The job opens a GitHub issue, and closes it on recovery, when:
 
-- a source has had no successful run for 6 hours.
-- a source's newest data is too old. Starting limits are 6 hours for hourly sources and 36 hours for daily ones.
+- a source has had no successful run for 6 hours. A new source is counted from its first run.
+- a source's newest data is too old. Starting limits are 6 hours for hourly sources and 36 hours for daily ones. If a source has several products or locations, the one furthest behind counts. The UK capacity forecast must always reach past the current time.
 - the database passes 400 MB.
 
 Issues are public, so they contain only the source name and the error. If the whole job fails, GitHub's own workflow failure notice is the fallback.
@@ -234,6 +235,7 @@ A server becomes the better choice only if data is needed within minutes.
 
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
+- **24 Dec 2026, after the independent audit:** UK capacity was missing for most summer days and is now requested by London time. False UK zeros are skipped. German FCR prices for 3 October 2021, the one day with only a second tender, are kept. Section 7 now covers sources with several series, the UK forecast and new sources.
 - **24 Dec 2026, owner's decision:** all time series are stored and shown in UTC. Storage already was. The `starts_at_utc` column and the `fuel_history` view were added because some SQL tools display times in the reader's own zone.
 - **24 Dec 2026:** Section 5 now says the run log is kept for 90 days, which the build already did to save space. No market data is ever deleted.
 - **24 Dec 2026:** N2EX clock moved from unconfirmed to verified. Static FFR records checked, in 4-hour blocks. The N2EX test sample noted as made-up.
