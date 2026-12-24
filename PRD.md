@@ -127,6 +127,7 @@ Every time is stored in UTC and marks the **start** of the period.
 
 The job opens a GitHub issue, and closes it on recovery, when:
 
+- a source has had no successful run for 6 hours.
 - a source's newest data is too old. Starting limits are 6 hours for hourly sources and 36 hours for daily ones.
 - the database passes 400 MB.
 
@@ -225,4 +226,4 @@ A server becomes the better choice only if data is needed within minutes.
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
 - **24 Dec 2026:** N2EX clock moved from unconfirmed to verified. Static FFR records checked, in 4-hour blocks. The N2EX test sample noted as made-up.
-- **24 Dec 2026:** The 500 MB limit is a quota with a grace period, not a read-only switch. German reserve history extended to January 2021 and the UK index start fixed at 12 September 2016, both after retesting. Ontario capacity unit and the gap in generator output added.
+- **24 Dec 2026:** The 500 MB limit is a quota with a grace period, not a read-only switch. German reserve history extended to January 2021 and the UK index start fixed at 12 September 2016, both after retesting. Ontario capacity unit and the gap in generator output added. Section 7 now lists the failed-run alert that criterion 6 and section 13 already implied.
