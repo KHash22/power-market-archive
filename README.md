@@ -20,13 +20,13 @@ The repo holds code only, no market data. No source needs an API key.
 - **Alerts** are GitHub issues labelled `data-alert`. One opens when a source stops working, its data gets too old or the database gets large. It closes on recovery.
 - **Coverage** runs monthly and commits `COVERAGE.md`, a list of dates and row counts. The commit also stops GitHub from turning off the schedule after 60 days without activity.
 
-All times are stored in UTC and mark the start of the period.
+All times are in UTC and mark the start of the period. Query the views `price_history` and `fuel_history`, and use their `starts_at_utc` column: every SQL tool shows it unchanged, while some convert `starts_at` to your own time zone. Use `starts_at` in filters, because it is indexed.
 
 ## Setup
 
 1. Fork this repo. In the fork, turn on workflows (Actions tab) and issues (Settings), because GitHub turns both off in forks.
 2. Create a [Supabase](https://supabase.com) project. The free plan works.
-3. In Supabase's SQL editor, run [migrations/0001_init.sql](migrations/0001_init.sql). It creates the tables and a limited login called `fetcher`.
+3. In Supabase's SQL editor, run [migrations/0001_init.sql](migrations/0001_init.sql) and then [migrations/0002_utc_views.sql](migrations/0002_utc_views.sql). They create the tables, the views and a limited login called `fetcher`.
 4. Give that login a long random password. Letters and digits only, so it needs no escaping in the next step:
 
    ```sql
@@ -66,7 +66,7 @@ The database tests start their own temporary Postgres if the server programs are
 Ontario's real-time price by hour, over the last week:
 
 ```sql
-select date_trunc('hour', starts_at) as hour, round(avg(price), 2) as cad_per_mwh
+select date_trunc('hour', starts_at_utc) as hour_utc, round(avg(price), 2) as cad_per_mwh
 from price_history
 where market = 'ON' and product = 'real_time' and location = 'ONTARIO'
   and starts_at >= now() - interval '7 days'
@@ -78,22 +78,22 @@ Day-ahead against real-time in Toronto:
 
 ```sql
 with real_time as (
-  select date_trunc('hour', starts_at) as starts_at, avg(price) as price
+  select date_trunc('hour', starts_at_utc) as starts_at_utc, avg(price) as price
   from price_history
   where market = 'ON' and product = 'real_time' and location = 'TORONTO'
   group by 1
 )
-select starts_at, day_ahead.price as day_ahead, round(real_time.price, 2) as real_time
+select starts_at_utc, day_ahead.price as day_ahead, round(real_time.price, 2) as real_time
 from price_history as day_ahead
-join real_time using (starts_at)
+join real_time using (starts_at_utc)
 where day_ahead.market = 'ON' and day_ahead.product = 'day_ahead' and day_ahead.location = 'TORONTO'
-order by starts_at;
+order by starts_at_utc;
 ```
 
-Germany's average, lowest and highest day-ahead price for each of the last 30 days:
+Germany's average, lowest and highest day-ahead price for each of the last 30 days, in UTC days:
 
 ```sql
-select (starts_at at time zone 'Europe/Berlin')::date as day,
+select starts_at_utc::date as day_utc,
        round(avg(price), 2) as average, min(price) as lowest, max(price) as highest
 from price_history
 where market = 'DE' and product = 'day_ahead'

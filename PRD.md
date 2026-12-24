@@ -105,11 +105,20 @@ GitHub Actions (hourly, or started by hand for backfill)
 | `fetched_items` | Which file or time window was fetched, and which published version | source, item |
 | `fetch_runs` | Start, finish, rows written and errors for each source and run, kept for 90 days | run |
 
+Two views are meant for reading: `price_history` joins prices to their series, and `fuel_history` shows generator data. Both give times in UTC (see Time handling).
+
 Prices are stored as exact decimals. Units differ and are recorded per series: for example, FCR is priced in EUR/MW per 4-hour block, but aFRR and mFRR in EUR/MW per hour.
 
 ### Time handling
 
-Every time is stored in UTC and marks the **start** of the period.
+**Rule: every time series is stored and shown in UTC,** so clock changes never cause confusion. Each time marks the **start** of the period.
+
+- **Local times are converted once,** when a source is read, and are never stored.
+- **Reading the data:** some SQL tools convert times to the reader's own time zone. The views `price_history` and `fuel_history` therefore have a `starts_at_utc` column that every tool shows unchanged. Read and group by that column. Filter by `starts_at`, which is indexed.
+- **Reports, alerts and the README's example queries** also use UTC. A day in them is a UTC day, which starts a few hours apart from the local market day.
+- **Not affected:** capacity auction delivery periods are calendar dates, not times.
+
+How each market's published times are converted:
 
 - **Ontario:** Eastern Standard Time all year, with no clock changes. Delivery hour 14 covers 13:00 to 14:00, and interval 1 is its first five minutes.
 - **UK:** Elexon and NESO auction times are already in UTC. N2EX periods are read as UTC within the stated calendar date.
@@ -197,7 +206,7 @@ A server becomes the better choice only if data is needed within minutes.
 2. An immediate second run adds no duplicate rows.
 3. After a deliberately skipped run, the next one fills the hole.
 4. A changed published timestamp causes a re-fetch and updates the stored price.
-5. Parser tests pass on small saved real samples from every source, and time tests cover both clock changes. N2EX is the exception: its test uses made-up prices in the real format, because the data belongs to Nord Pool.
+5. Parser tests pass on small saved real samples from every source, and time tests cover both clock changes. The views show the same UTC times whatever time zone the reader's tool uses. N2EX is the exception: its test uses made-up prices in the real format, because the data belongs to Nord Pool.
 6. A forced failure opens an issue, and recovery closes it.
 7. The database can't be read with Supabase's public key, and no secret appears in the repo or logs.
 8. The scheduled job runs unattended for 7 days with no gaps.
@@ -225,6 +234,7 @@ A server becomes the better choice only if data is needed within minutes.
 
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
+- **24 Dec 2026, owner's decision:** all time series are stored and shown in UTC. Storage already was. The `starts_at_utc` column and the `fuel_history` view were added because some SQL tools display times in the reader's own zone.
 - **24 Dec 2026:** Section 5 now says the run log is kept for 90 days, which the build already did to save space. No market data is ever deleted.
 - **24 Dec 2026:** N2EX clock moved from unconfirmed to verified. Static FFR records checked, in 4-hour blocks. The N2EX test sample noted as made-up.
 - **24 Dec 2026:** The 500 MB limit is a quota with a grace period, not a read-only switch. German reserve history extended to January 2021 and the UK index start fixed at 12 September 2016, both after retesting. Ontario capacity unit and the gap in generator output added. Section 7 now lists the failed-run alert that criterion 6 and section 13 already implied.

@@ -20,8 +20,9 @@ from psycopg.conninfo import make_conninfo
 from power_archive.model import Auction, Batch, Fuel, Item, Price, Series
 from power_archive.store import CoverageRow, Store
 
-MIGRATION = Path(__file__).parents[1] / "migrations" / "0001_init.sql"
+MIGRATIONS = sorted((Path(__file__).parents[1] / "migrations").glob("*.sql"))
 TABLES = "series, prices, fuel_availability, capacity_auctions, fetched_items, fetch_runs"
+VIEWS = "price_history, fuel_history"
 
 
 @pytest.fixture(scope="session")
@@ -51,7 +52,7 @@ def server(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def dsn(server):
-    """Connection strings for a new database with the migration applied, as admin and as fetcher."""
+    """Connection strings for a new database with the migrations applied, as admin and as fetcher."""
     name, password = f"store_test_{secrets.token_hex(4)}", secrets.token_hex(16)
     admin = make_conninfo(server, dbname=name)
     created = []
@@ -66,7 +67,8 @@ def dsn(server):
                 # Supabase gives its API roles every new table, so the migration has to take that back.
                 conn.execute("grant usage on schema public to anon, authenticated")
                 conn.execute("alter default privileges in schema public grant all on tables to anon, authenticated")
-                conn.execute(MIGRATION.read_text())
+                for migration in MIGRATIONS:
+                    conn.execute(migration.read_text())
                 created.append("fetcher")
                 conn.execute(f"alter role fetcher password '{password}'")
                 # Not UTC, so the store has to ask for UTC itself.
@@ -140,6 +142,17 @@ def test_rows_and_their_item_are_stored(store, db):
                          from capacity_auctions""").fetchall() == [
         tuple(getattr(AUCTION, name) for name in AUCTION.__dataclass_fields__)]
     assert db.execute("select source, item, version from fetched_items").fetchall() == [("ieso", "file", "v1")]
+
+
+@pytest.mark.parametrize("view", ["price_history", "fuel_history"])
+def test_views_show_utc_whatever_zone_the_reader_uses(store, db, view):
+    # On 1 November 2026 Toronto has 01:00 twice, at 05:00 and 06:00 UTC.
+    moments = [utc(2026, 7, 1, 13), utc(2026, 11, 1, 5), utc(2026, 11, 1, 6)]
+    store.save("ieso", [done(*(row for at in moments for row in (price("1", at), Fuel("ON", "gas", at, 1))))])
+    with db.transaction(force_rollback=True):
+        db.execute("set local time zone 'America/Toronto'")
+        shown = db.execute(f"select starts_at_utc::text from {view} order by starts_at").fetchall()
+    assert shown == [("2026-07-01 13:00:00",), ("2026-11-01 05:00:00",), ("2026-11-01 06:00:00",)]
 
 
 def test_an_item_with_no_rows_is_still_recorded(store):
@@ -431,7 +444,7 @@ def test_coverage_has_a_row_per_price_series_and_fuel(store):
 def test_the_public_api_roles_are_refused_everywhere(db):
     names = [name for (name,) in db.execute(
         "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v')")]
-    assert sorted(names) == sorted([*TABLES.split(", "), "price_history"])
+    assert sorted(names) == sorted([*TABLES.split(", "), *VIEWS.split(", ")])
     for role in ("anon", "authenticated"):
         for name in names:
             assert db.execute("select has_table_privilege(%s, %s, 'select, insert, update, delete, truncate')",
@@ -445,10 +458,10 @@ def test_row_level_security_hides_everything_even_if_access_is_granted(store, db
     log(store, T0)
     store.save("ieso", [done(price("1"), Fuel("ON", "gas", T0, 1), AUCTION)])
     with db.transaction(force_rollback=True):
-        db.execute(f"grant select on {TABLES}, price_history to anon")
+        db.execute(f"grant select on {TABLES}, {VIEWS} to anon")
         for role, visible in (("fetcher", 1), ("anon", 0)):
             db.execute(f"set local role {role}")
-            for name in [*TABLES.split(", "), "price_history"]:
+            for name in [*TABLES.split(", "), *VIEWS.split(", ")]:
                 assert db.execute(f"select count(*) from {name}").fetchone() == (visible,), (role, name)
             db.execute("reset role")
 
