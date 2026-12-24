@@ -156,13 +156,17 @@ class Store:
               group by s.product, s.location) as latest""",
             market, patterns, None if only is None else list(only), list(without))
 
-    def newest_fuel(self, market: str, forecast: bool = False) -> datetime | None:
-        """Start of the newest generator output or, for a forecast, of the newest available capacity.
+    def stalest_fuel(self, market: str, forecast: bool = False, without: Collection[str] = ()) -> datetime | None:
+        """Start of the newest generator output of whichever fuel is furthest behind or, for a forecast,
+        of the newest available capacity.
 
         They are asked for separately because Britain's capacity is forecast days ahead of its output."""
         column = "available_mw" if forecast else "output_mw"
-        return self._value(f"select max(starts_at) from fuel_availability where market = %s and {column} is not null",
-                           market)
+        return self._value(f"""
+            select min(newest) from (
+              select max(starts_at) as newest from fuel_availability
+              where market = %s and {column} is not null and fuel <> all(%s::text[]) group by fuel) as latest""",
+            market, list(without))
 
     def size_bytes(self) -> int:
         return self._value("select pg_database_size(current_database())")

@@ -72,6 +72,7 @@ The German day-ahead auction moved to 15-minute prices on 1 October 2025. SMARD 
 ## 4. Known gaps
 
 - **Ontario prices, 1 May 2025 to 24 Sept 2026:** no longer in IESO's free directory, apart from two single hours in September. Hourly energy prices were filled from two copies on GitHub: [Ontario-wide](https://github.com/SoushiantF/rodan-battery-scheduling) and [zones](https://github.com/lulopdz/lrg-dashboard).
+  - They were loaded once by the owner, outside this code, so a fork doesn't get them.
   - They are stored as separate products, `day_ahead_backfill` and `real_time_backfill`, and the `source` column names the copy. Real-time is the average of the hour's 5-minute prices. Loss and congestion are missing.
   - **Still missing:** 1 and 2 May 2025, day-ahead for 22 May 2025, Ontario-wide real-time at 23:00 UTC on 24 July 2025, zones before 20 May 2025, and all reserve prices.
   - **Checked** against IESO's own live and archived files: 240 of 240 day-ahead hours and 43 of 44 real-time hours matched within a cent for Ontario, as did 1,440 zone prices from September 2026. In 15 of 11,808 real-time hours the Ontario price falls outside its zones' range, so one of the copies is slightly off. The largest differences are at 23:00 UTC on 4 December 2025 and the hour after.
@@ -82,7 +83,7 @@ The German day-ahead auction moved to 15-minute prices on 1 October 2025. SMARD 
 - **German capacity auctions:** the first closed on [8 September 2026](https://bundesnetzagentur.de/SharedDocs/Pressemitteilungen/EN/2026/20260721_StromVKG.html). No machine-readable results source has been found yet.
 - **Ontario generator output can be understated.** Some units, mostly gas, publish no output reading for some hours, and the fuel total adds up only what is published.
 - **UK available capacity is a forecast,** published 2 to 14 days ahead, not a measured value. The 2-day-ahead figure, from the last forecast issued before midnight in London, is used for every hour of the day.
-- **UK generator output has false zeros at the source.** Elexon sometimes reports 0 MW for every generator at once. Those half-hours are treated as missing. Half-hours next to them can be far too low, and are stored as published.
+- **UK generator output has false zeros at the source.** Elexon sometimes reports 0 MW for every generator at once. Those half-hours are treated as missing, and so is the hour they belong to. Half-hours next to them can be far too low, and are stored as published.
 
 ## 5. Architecture and data flow
 
@@ -98,7 +99,7 @@ GitHub Actions (hourly, or started by hand for backfill)
 - **One module per provider** handles listing, downloading and parsing. A shared step handles all database writes.
 - **Failures are isolated:** one source failing doesn't stop the others. Each source is held to its share of the run, and time left over goes back to those with a backlog.
 - **Partly readable files:** what can be read is stored, but the file counts as failed and is tried again.
-- **Requests are throttled per site,** with timeouts and retries.
+- **Requests are limited per site:** at most four at a time, and spaced out for sites that ask for it or need it, with timeouts and retries.
 - **Stack:** Python 3.12 and plain Postgres SQL.
 
 ### Data model
@@ -144,7 +145,7 @@ How each market's published times are converted:
 The job opens a GitHub issue, and closes it on recovery, when:
 
 - a source has had no successful run for 6 hours. A new source is counted from its first run.
-- a source's newest data is too old. Starting limits are 6 hours for hourly sources and 36 hours for daily ones. If a source has several products or locations, the one furthest behind counts. The UK capacity forecast must always reach past the current time.
+- a source's newest data is too old. Starting limits are 6 hours for hourly sources and 36 hours for daily ones. If a source has several products, locations or fuels, the one furthest behind counts, apart from those known to have ended. The UK capacity forecast must always reach past the current time.
 - the database passes 400 MB.
 
 Issues are public, so they contain only the source name and the error. If the whole job fails, GitHub's own workflow failure notice is the fallback.
@@ -243,6 +244,7 @@ A server becomes the better choice only if data is needed within minutes.
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
 - **24 Dec 2026, owner's decision:** Ontario's missing months, May 2025 to September 2026, are filled with hourly prices from two copies on GitHub. Prices from before May 2025 stay out of scope.
+- **24 Dec 2026, after the final audit:** a source that runs out of time before storing anything now counts as failed, so the alert can see it. A UK hour with a false-zero half is left out. One fuel that stops is no longer hidden by the others.
 - **24 Dec 2026, after the independent audit:** IESO files are now tracked by version number, because its two mirrors show different file times. Time limits are shared fairly, and one unreadable file or silent provider no longer holds up the rest. The repo does hold small samples for tests, as criterion 5 says, so section 11 no longer claims otherwise.
 - **24 Dec 2026, after the first full load:** storage estimates replaced by measurements, which shorten the free plan's life from about 14 months to about 11. Exact start dates and gaps at the source added.
 - **24 Dec 2026, after the independent audit:** UK capacity was missing for most summer days and is now requested by London time. False UK zeros are skipped. German FCR prices for 3 October 2021, the one day with only a second tender, are kept. Section 7 now covers sources with several series, the UK forecast and new sources.

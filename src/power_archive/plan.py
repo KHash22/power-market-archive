@@ -28,7 +28,8 @@ def plan_listing(published: dict[str, str], seen: dict[str, str]) -> Plan:
     new.sort(key=lambda i: i.key, reverse=True)
     # From both ends in turn: the newest are wanted first, and the oldest are the next to be deleted.
     items = [new.pop(-(n % 2)) for n in range(len(new))]
-    return Plan(items, [k for k in seen if k not in published])
+    # Only files older than the whole listing were deleted. A newer one is just missing from this mirror.
+    return Plan(items, [k for k in seen if k < min(published)])
 
 
 def _is_news(version: str, seen: str | None) -> bool:

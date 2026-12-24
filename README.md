@@ -24,7 +24,7 @@ All times are in UTC and mark the start of the period. Query the views `price_hi
 
 ## Setup
 
-1. Fork this repo. In the fork, turn on workflows (Actions tab) and issues (Settings), because GitHub turns both off in forks.
+1. Fork this repo. In the fork, turn on issues (Settings) and workflows (Actions tab), because GitHub turns both off in forks. Then open **Fetch** and **Coverage** in the Actions tab and choose **Enable workflow** on each: scheduled workflows start disabled. Without Coverage's monthly commit, GitHub stops Fetch after 60 days.
 2. Create a [Supabase](https://supabase.com) project. The free plan works.
 3. In Supabase's SQL editor, run [migrations/0001_init.sql](migrations/0001_init.sql) and then [migrations/0002_utc_views.sql](migrations/0002_utc_views.sql). They create the tables, the views and a limited login called `fetcher`.
 4. Give that login a long random password. Letters and digits only, so it needs no escaping in the next step:
@@ -40,7 +40,7 @@ All times are in UTC and mark the start of the period. Query the views `price_hi
    ```
 
 6. Save it as a GitHub Actions repository secret named `DATABASE_URL`.
-7. Load the history: open the Fetch workflow, choose **Run workflow** and enter up to 300 minutes. Repeat until each source's latest row in `fetch_runs` shows `items_left` as 0. Do this soon, because Ontario files expire daily.
+7. Load the history: open the Fetch workflow, choose **Run workflow** and enter up to 300 minutes. Repeat until each source's latest row in `fetch_runs` shows `items_left` as 0 and no `error`. The German reserve sources can show 1 left until the next day's results are out. Do this soon, because Ontario files expire daily.
 
 ## Running locally
 

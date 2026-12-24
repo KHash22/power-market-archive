@@ -107,6 +107,6 @@ class Source:
     max_silence: timedelta = timedelta(hours=6)
     # The stored data that shows whether this source is up to date. A last entry in braces narrows it down:
     #   ("price", market, product pattern or several, {"only": locations} or {"without": locations})
-    #   ("fuel", market, {"forecast": True})
+    #   ("fuel", market, {"forecast": True} or {"without": fuels})
     watch: tuple | None = None
     max_lag: timedelta | None = None

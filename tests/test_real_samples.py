@@ -29,10 +29,7 @@ def test_elexon_generation(fixture):
 def test_elexon_generation_skips_half_hours_where_every_generator_is_zero(fixture):
     # Real spells of false zeros: 11:00 and 11:30 on 23 January 2024, and 10:30 and 11:00 on 12 March.
     fuels = elexon.parse_generation(fixture("elexon_generation_zeros.json")).fuels
-    ten, eleven = utc(2024, 3, 12, 10), utc(2024, 3, 12, 11)
-    assert {(f.fuel, f.starts_at): f.output_mw for f in fuels} == {
-        ("ccgt", ten): 15984, ("nuclear", ten): 3495, ("oil", ten): 0,
-        ("ccgt", eleven): 8041, ("nuclear", eleven): 1745, ("oil", eleven): 0}
+    assert fuels == []
 
 
 def test_elexon_availability(fixture):

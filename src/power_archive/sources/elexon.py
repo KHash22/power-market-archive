@@ -34,14 +34,12 @@ def parse_generation(body: bytes) -> Batch:
     for row in json.loads(body)["data"]:
         if _is_generator(row) and row["generation"] is not None:
             halves[datetime.fromisoformat(row["startTime"])][row["fuelType"].lower()] = row["generation"]
-    batch = Batch()
-    for hour in [start for start in halves if start.minute == 0 and start + HOUR / 2 in halves]:
-        # A few times a year Elexon reports 0 MW for every generator at once. That is a missing reading, not a blackout.
-        good = [half for half in (halves[hour], halves[hour + HOUR / 2]) if any(half.values())]
-        if good:
-            batch.fuels += [Fuel("GB", fuel, hour, output_mw=sum(half[fuel] for half in good) / len(good))
-                            for fuel in good[0] if all(fuel in half for half in good)]
-    return batch
+    # A few times a year Elexon reports 0 MW for every generator at once. That is a missing reading, not a blackout.
+    good = {start: half for start, half in halves.items() if any(half.values())}
+    return Batch(fuels=[
+        Fuel("GB", fuel, hour, output_mw=(first[fuel] + second[fuel]) / 2)
+        for hour, first in good.items() if hour.minute == 0 and (second := good.get(hour + HOUR / 2))
+        for fuel in first if fuel in second])
 
 
 def parse_availability(body: bytes, day: date) -> Batch:

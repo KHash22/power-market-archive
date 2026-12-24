@@ -215,6 +215,50 @@ def test_a_source_too_slow_to_finish_anything_is_not_a_success(listed):
     assert "no time left" in store.runs[0][5]
 
 
+def test_no_source_that_finishes_nothing_is_a_success_however_many_turns_it_gets():
+    # A later turn that starts with no time left must not hide that the earlier ones were cut short.
+    clock, store = Clock(), MemoryStore()
+
+    def slow(item):
+        clock.now += 30
+        raise OutOfTime("no time left")
+    sources = [source(["a", "b"], slow, name) for name in "xyz"]
+    for made in sources:
+        made.workers = 1
+    assert run_all(sources, store, NOW, 100, clock) == ["x", "y", "z"]
+    assert all("no time left" in run[5] for run in store.runs)
+
+
+def test_a_listing_that_uses_up_all_the_time_is_not_a_success():
+    clock, store = Clock(), MemoryStore()
+
+    def plan(seen, now):
+        clock.now += 90
+        return Plan([Item("a", "v1")])
+    assert not run_source(Source("s", plan, one_row), store, NOW, 60, clock)
+    assert store.runs[0][1:4] == (0, 0, 1) and "no time left" in store.runs[0][5]
+
+
+def test_one_file_that_never_arrives_does_not_block_those_behind_it():
+    clock, store = Clock(), MemoryStore()
+
+    def fetch(item):
+        if item.key == "a":
+            clock.now += 50
+            raise requests.ConnectionError("read timed out")
+        if clock.now < 60:
+            raise OutOfTime("no time left")
+        return one_row(item)
+    stuck = source(["a", "b", "c"], fetch, "stuck")
+    stuck.workers = 1
+
+    def idle(seen, now):
+        clock.now += 20
+        return Plan([])
+    assert run_all([stuck, Source("other", idle, one_row)], store, NOW, 100, clock) == ["stuck"]
+    assert set(store.items) == {"b", "c"}
+
+
 def test_the_deadline_reaches_listing_and_downloading():
     limits = []
 
@@ -240,7 +284,7 @@ def silent_provider(monkeypatch):
 
 @pytest.mark.parametrize("silent_when", ["listing", "downloading"])
 def test_a_silent_provider_leaves_time_for_the_others(silent_provider, silent_when):
-    http, took = Http(backoff=0.01), []
+    http = Http(backoff=0.01)
 
     def silent(name):
         def ask(*args):
@@ -249,18 +293,15 @@ def test_a_silent_provider_leaves_time_for_the_others(silent_provider, silent_wh
             return Source(name, ask, one_row, workers=4)
         return source([f"{name}{n}" for n in range(200)], ask, name)
 
-    class TimedStore(MemoryStore):
-        def log_run(self, *args):
-            super().log_run(*args)
-            took.append(time.monotonic())
-    store, began = TimedStore(), time.monotonic()
+    store, began = MemoryStore(), time.monotonic()
     names = [f"silent{n}" for n in range(8)]
     # A share is 0.5 s, less than the four attempts of 0.3 s that a request may take.
     failing = run_all([*map(silent, names), source(["a"], name="good")], store, NOW, seconds=4.5)
-    assert failing == names and all(run[5] for run in store.runs[:-1])
-    assert store.runs[-1] == ("good", 1, 0, 0, 1, None)
-    assert took[1] - began < 2.5  # each may use its share and one timeout
-    assert took[-1] - took[1] < 0.5  # by now it is known to be down
+    # Two sources may each use their share and one timeout. By then the provider is known to be down.
+    assert time.monotonic() - began < 3
+    runs = {run[0]: run for run in store.runs}
+    assert failing == names and all(runs[name][5] for name in names)
+    assert runs["good"] == ("good", 1, 0, 0, 1, None)
 
 
 def test_a_failing_listing_is_logged_and_other_sources_still_run():

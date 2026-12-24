@@ -37,7 +37,7 @@ class Store:
     def stalest_price(self, market, products, only=None, without=()):
         return self.prices.get((market, products, *(only or ()), *(f"not {name}" for name in without)))
 
-    def newest_fuel(self, market, forecast=False):
+    def stalest_fuel(self, market, forecast=False, without=()):
         return self.fuels.get(f"{market} forecast" if forecast else market)
 
     def size_bytes(self):

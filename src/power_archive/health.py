@@ -49,7 +49,7 @@ def check(store, sources, now):
 def _newest(store, watch):
     kind, *where = watch
     options = where.pop() if isinstance(where[-1], dict) else {}
-    return {"price": store.stalest_price, "fuel": store.newest_fuel}[kind](*where, **options)
+    return {"price": store.stalest_price, "fuel": store.stalest_fuel}[kind](*where, **options)
 
 
 def _utc(moment):

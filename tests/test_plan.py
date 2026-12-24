@@ -75,6 +75,11 @@ def test_deleted_files_are_forgotten():
     assert plan_listing({"02": "b"}, seen={"01": "a", "02": "b"}).gone == ["01"]
 
 
+def test_a_file_missing_from_one_mirror_is_not_forgotten():
+    # Forgetting it would let that mirror's older issue replace the newer prices already stored.
+    assert plan_listing({"02": "v1", "04": "v1"}, seen={"01": "v1", "02": "v1", "03": "v9", "05": "v9"}).gone == ["01"]
+
+
 def test_windows_cover_the_range_without_holes():
     weeks = by_days(utc(2026, 12, 1), 7, NOW)
     assert weeks[0][0] == utc(2026, 12, 1) and weeks[-1] == (utc(2026, 12, 22), utc(2026, 12, 29))

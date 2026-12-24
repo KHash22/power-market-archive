@@ -462,8 +462,9 @@ def test_stale_data_is_reported_for_its_own_source_and_no_other(store, db):
     fuels = {"ieso_generators_daily": Fuel("ON", "gas", new, 1), "elexon_generation": Fuel("GB", "ccgt", new, 1),
              "smard_generation": Fuel("DE", "gas", new, 1),
              "elexon_availability": Fuel("GB", "ccgt", now + timedelta(days=1), available_mw=1)}
-    # An auction that has ended, and a reserve node that is no longer on the list.
+    # An auction that has ended, a reserve node that is no longer on the list, and Germany's last nuclear output.
     ended = [*series("GB", "reserve_stor", "GB"), *series("ON", "real_time_reserve_10s", "OLD-NODE")]
+    store.save("setup", [done(Fuel("DE", "nuclear", old, 1))])
     current = [s for group in prices.values() for s in group]
     fresh = done(*(price("1", old, s) for s in [*ended, *current]), *(price("1", new, s) for s in current),
                  *fuels.values())
@@ -489,16 +490,18 @@ def test_stale_data_is_reported_for_its_own_source_and_no_other(store, db):
         store.save("setup", [fresh])
 
 
-def test_newest_fuel_is_the_newest_output_not_a_forecast(store):
+def test_stalest_fuel_goes_by_output_not_a_forecast(store):
     # British capacity is forecast days ahead. Counting it would hide a stalled output feed.
-    assert store.newest_fuel("GB") is None
+    assert store.stalest_fuel("GB") is None
     store.save("elexon", [done(Fuel("GB", "ccgt", T0, 100), Fuel("GB", "wind", T0 + timedelta(hours=1), 5),
+                               Fuel("GB", "wind", T0 + timedelta(hours=2), 5), Fuel("GB", "coal", T0 - timedelta(days=9), 5),
                                Fuel("GB", "ccgt", T0 + timedelta(days=2), available_mw=900),
                                Fuel("ON", "gas", T0 + timedelta(hours=7), 1))])
-    newest = store.newest_fuel("GB")
-    assert newest == T0 + timedelta(hours=1) and newest.tzinfo is UTC
-    assert store.newest_fuel("GB", forecast=True) == T0 + timedelta(days=2)
-    assert store.newest_fuel("ON", forecast=True) is None
+    assert store.stalest_fuel("GB") == T0 - timedelta(days=9)
+    stalest = store.stalest_fuel("GB", without=["coal"])
+    assert stalest == T0 and stalest.tzinfo is UTC
+    assert store.stalest_fuel("GB", forecast=True) == T0 + timedelta(days=2)
+    assert store.stalest_fuel("ON", forecast=True) is None
 
 
 def test_size_is_the_whole_database(store, db):

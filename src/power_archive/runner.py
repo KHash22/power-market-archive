@@ -50,14 +50,14 @@ class _Run:
         self.started: datetime | None = None
         self.waiting: list[Item] | None = None  # items not tried yet, or None before the source is listed
         self.planned = self.ok = self.failed = self.rows = 0
-        self.cut: OutOfTime | None = None  # set when the last turn ended in the middle of something
+        self.cut: OutOfTime | None = None  # what the clock last interrupted, kept to explain a run with no result
         self.error: str | None = None
 
     def turn(self, seconds: float) -> bool:
         """Work for up to this long. Returns whether there is more to do."""
         end = self.clock() + seconds
         self.started = self.started or datetime.now(UTC)
-        self.cut = None
+        cut = False
         try:
             # Listing happens in the pool too, because that is where requests know the deadline.
             with ThreadPoolExecutor(self.source.workers, initializer=deadline.set, initargs=(end,)) as pool:
@@ -66,8 +66,8 @@ class _Run:
                     self.waiting, self.planned = plan.items, len(plan.items)
                     if plan.gone:
                         self.store.forget(self.source.name, plan.gone)
-                while self.waiting and not self.cut and self.clock() < end:
-                    self._chunk(pool)
+                while self.waiting and not cut and self.clock() < end:
+                    cut = self._chunk(pool)
         except OutOfTime as problem:
             self.cut = problem
         except Exception as problem:
@@ -75,14 +75,16 @@ class _Run:
         return self.waiting is None or bool(self.waiting)
 
     def finish(self) -> None:
-        if self.cut and not self.ok:  # or a provider too slow to finish anything would look healthy
-            self.error = self.error or _describe(self.cut)
+        unfinished = self.waiting is None or bool(self.waiting)
+        if unfinished and not self.ok:  # or a provider too slow to finish anything would look healthy
+            self.error = self.error or _describe(self.cut or OutOfTime("no time left to finish anything"))
         name, left = self.source.name, self.planned - self.ok
         self.store.log_run(name, self.started, datetime.now(UTC), self.ok, self.failed, left, self.rows, self.error)
         print(f"{name}: {self.ok} stored, {self.rows} rows changed, {self.failed} failed, {left} left"
               + (f" ({self.error})" if self.error else ""), flush=True)
 
-    def _chunk(self, pool: ThreadPoolExecutor) -> None:
+    def _chunk(self, pool: ThreadPoolExecutor) -> bool:
+        """Work on the next few items. Returns whether time ran out before all of them were tried."""
         chunk, later = self.waiting[:CHUNK], self.waiting[CHUNK:]
         done, partial, untried, problems = [], [], [], []
         for item, result in zip(chunk, pool.map(self._attempt, chunk)):
@@ -102,9 +104,10 @@ class _Run:
         if partial:
             self.store.forget(self.source.name, [item.key for item, _ in partial])
         self.ok, self.failed = self.ok + len(done), self.failed + len(problems)
-        down = problems and len(problems) + len(untried) == len(chunk) and all(map(_is_outage, problems))
+        down = len(problems) == len(chunk) and all(map(_is_outage, problems))
         # Unreadable items say nothing about the ones behind them, but there is no point in asking a dead provider.
         self.waiting = [] if down else untried + later
+        return bool(untried)
 
     def _attempt(self, item: Item) -> Batch | Exception | None:
         """None means nothing is published yet, so the item stays outstanding."""

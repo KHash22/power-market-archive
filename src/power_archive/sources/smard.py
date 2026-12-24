@@ -45,7 +45,9 @@ def sources(http: Http) -> list[Source]:
         _weekly(http, "smard_day_ahead", [DAY_AHEAD_FILTER], "DE-LU", "quarterhour", datetime(2018, 9, 30, tzinfo=UTC),
                 lambda body, _: parse_day_ahead(body), ("price", "DE", "day_ahead"), timedelta(hours=36)),
         _weekly(http, "smard_generation", list(FUELS), "DE", "hour", datetime(2023, 12, 31, tzinfo=UTC),
-                lambda body, code: parse_generation(body, FUELS[code]), ("fuel", "DE"), timedelta(hours=6)),
+                # Germany's nuclear output ended in January 2024.
+                lambda body, code: parse_generation(body, FUELS[code]), ("fuel", "DE", {"without": ["nuclear"]}),
+                timedelta(hours=6)),
     ]
 
 

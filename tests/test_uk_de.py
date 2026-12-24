@@ -44,12 +44,10 @@ def test_generation_is_averaged_to_whole_hours():
 
 def test_a_half_hour_with_every_generator_at_zero_was_not_published():
     # Elexon now and then reports 0 MW for every generator at once, while the interconnectors still have readings.
+    # The other half of that hour is often far too low as well, so it can't stand for the hour by itself.
     zeros = [half(0, 30, "CCGT", 0), half(0, 30, "WIND", 0), half(0, 30, "INTFR", 2630)]
     good = [half(0, 0, "CCGT", 100), half(0, 0, "WIND", 0)]
-    assert {f.fuel: f.output_mw for f in elexon.parse_generation(js({"data": good + zeros})).fuels} == {
-        "ccgt": 100, "wind": 0}
-    both = [{**row, "startTime": "2026-12-22T00:00:00Z"} for row in zeros] + zeros
-    assert elexon.parse_generation(js({"data": both})).fuels == []
+    assert elexon.parse_generation(js({"data": good + zeros})).fuels == []
 
 
 def test_an_hour_is_not_stored_until_both_halves_are_there():
