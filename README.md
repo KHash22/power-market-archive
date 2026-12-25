@@ -17,7 +17,7 @@ The repo holds the code and a few small samples for its tests, not the data itse
 ## How it works
 
 - **Fetch** runs hourly on GitHub Actions. It fetches whatever has been published but not yet stored, including revised files, so a late or missed run catches up by itself.
-- **Alerts** are GitHub issues labelled `data-alert`. One opens when a source stops working, its data gets too old or the database gets large. It closes on recovery.
+- **Alerts** are GitHub issues labelled `data-alert`. One opens when a source stops working, its data gets too old or the database gets large. It closes on recovery. Each one mentions the repo's owner, so GitHub notifies them.
 - **Coverage** runs monthly and commits `COVERAGE.md`, a list of dates and row counts. The commit also stops GitHub from turning off the schedule after 60 days without activity.
 
 All times are in UTC and mark the start of the period. Query the views `price_history` and `fuel_history`, and use their `starts_at_utc` column: every SQL tool shows it unchanged, while some convert `starts_at` to your own time zone. Use `starts_at` in filters, because it is indexed.

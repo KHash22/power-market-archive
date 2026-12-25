@@ -76,9 +76,10 @@ def run(github, *problems):
     return github.writes
 
 
-def test_a_new_problem_opens_a_labelled_issue_with_only_its_title_and_detail():
+def test_a_new_problem_opens_a_labelled_issue_that_mentions_the_owner_and_says_nothing_else():
+    body = f"{FAILING.detail}\n\n@someone"
     assert run(GitHub(), FAILING) == [
-        ("POST", "", {"title": FAILING.title, "body": FAILING.detail, "labels": ["data-alert"]})]
+        ("POST", "", {"title": FAILING.title, "body": body, "labels": ["data-alert"]})]
 
 
 def test_a_problem_that_already_has_an_issue_stays_silent():

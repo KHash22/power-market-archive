@@ -16,7 +16,9 @@ def sync(problems, session, repo, token):
     open_titles = {issue["title"] for issue in already_open}
     for title, problem in current.items():
         if title not in open_titles:
-            body = {"title": title, "body": problem.detail, "labels": [LABEL]}
+            # GitHub emails people who watch the repo or are mentioned, and owners don't always watch.
+            text = f"{problem.detail}\n\n@{repo.split('/')[0]}"
+            body = {"title": title, "body": text, "labels": [LABEL]}
             session.post(issues_url, json=body, **options).raise_for_status()
 
     for issue in already_open:

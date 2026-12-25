@@ -148,7 +148,7 @@ The job opens a GitHub issue, and closes it on recovery, when:
 - a source's newest data is too old. Starting limits are 6 hours for hourly sources and 36 hours for daily ones. If a source has several products, locations or fuels, the one furthest behind counts, apart from those known to have ended. The UK capacity forecast must always reach past the current time.
 - the database passes 400 MB.
 
-Issues are public, so they contain only the source name and the error. If the whole job fails, GitHub's own workflow failure notice is the fallback.
+Each issue mentions the repo's owner, because GitHub emails only people who watch a repo or are mentioned. Issues are public, so apart from that they contain only the source name and the error. If the whole job fails, GitHub's own workflow failure notice is the fallback.
 
 ## 8. Security
 
@@ -243,6 +243,7 @@ A server becomes the better choice only if data is needed within minutes.
 
 Facts can be corrected here when a live test gives new evidence. Scope, cost, sources and security change only by the owner's decision.
 
+- **24 Dec 2026, after publishing:** the test alert opened and closed but sent no email, because nobody was watching the repo. Alerts now mention the owner.
 - **24 Dec 2026, published:** acceptance criteria 1 to 7 checked, on the live system wherever that was possible. A run after a gap of two and a half hours filled every missing Ontario interval. A forced alert opened one issue, didn't repeat it, and closed on recovery. Criterion 8, 7 days unattended, is still running.
 - **24 Dec 2026, owner's decision:** Ontario's missing months, May 2025 to September 2026, are filled with hourly prices from two copies on GitHub. Prices from before May 2025 stay out of scope.
 - **24 Dec 2026, after the final audit:** a source that runs out of time before storing anything now counts as failed, so the alert can see it. A UK hour with a false-zero half is left out. One fuel that stops is no longer hidden by the others.
